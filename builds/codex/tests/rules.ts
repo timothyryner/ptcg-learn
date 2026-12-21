@@ -185,3 +185,23 @@ for (let i = 0; i < 100; i++) {
 move("draw");
 assert.equal(g.winner, 1);
 assert.equal(g.players[0].hand.length, 55);
+
+// Sea poisons both Sun creatures. The last one falls on Sun's own pass.
+g = start(10);
+while (g.winner === null && g.turn < 24) {
+  move("draw");
+  if (g.seat === 1) {
+    if (g.players[1].field[0].energy.length < 2) {
+      move(
+        "attach",
+        0,
+        g.players[1].hand.find((id) => card(g, id).category === "Energy"),
+      );
+    }
+    move("attack", g.turn === 2 ? 0 : 1);
+  } else move("end");
+}
+assert.equal(g.winner, 1);
+assert.equal(g.seat, 0);
+assert.equal(g.players[0].field.length, 0);
+assert.deepEqual(legal(g), []);

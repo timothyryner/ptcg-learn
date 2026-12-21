@@ -165,6 +165,7 @@ export function why(g: Game, m: Move): string {
   }
 }
 export function legal(g: Game) {
+  if (g.winner !== null) return [];
   const p = g.players[g.seat],
     moves: Move[] = [];
   function add(kind: Move["kind"], target?: number, id?: number) {
