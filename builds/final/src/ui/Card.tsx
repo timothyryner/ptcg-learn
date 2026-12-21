@@ -19,13 +19,27 @@ export const Cost = ({ cost }: { cost: EnergyType[] }) => <span class="cost">{co
 
 export const stageWord = (c: Card) => c.category === 'Trainer' ? c.trainerType : c.category === 'Energy' ? 'Energy' : c.stage === 'Basic' ? 'Basic' : c.stage === 'Stage1' ? 'Stage 1' : 'Stage 2';
 
-/** A card as it looks in a hand or a pile. */
+/** A card as it looks in a hand or a pile, laid out like a printed one. All text and shapes, so it stays sharp however small. */
 export function CardFace({ card, count }: { card: Card; count?: number }) {
+  const mon = card.category === 'Pokemon' ? card : null;
+  const long = card.name.length > 10;
   return (
-    <div class="face" style={{ '--type': TYPE_COLOR[kindOf(card)] }}>
-      <div class="face-top"><span>{stageWord(card)}</span>{card.category === 'Pokemon' && <b>{card.hp}</b>}</div>
+    <div class={`face card-${card.category.toLowerCase()}`} style={{ '--type': TYPE_COLOR[kindOf(card)] }}>
+      <div class="face-top">
+        <span class="stage">{stageWord(card)}</span>
+        {mon && <b class="hp-print"><small>HP</small>{mon.hp}<Pip type={mon.types[0]} /></b>}
+      </div>
+      <div class={`face-name ${long ? 'long' : ''}`}>{card.name}</div>
       <Art card={card} />
-      <div class="face-name">{card.name}</div>
+      <div class="face-body">
+        {mon && mon.attacks.map((a) => <div key={a.name} class={`line ${a.name.length + a.cost.length * 2 > 13 ? 'long' : ''}`}><Cost cost={a.cost} /><span>{a.name}</span><b>{a.damage || ''}</b></div>)}
+        {card.category === 'Trainer' && <p>{card.effect}</p>}
+        {card.category === 'Energy' && <p class="energy-mark"><Pip type={card.types[0]} /></p>}
+      </div>
+      {mon && <div class="face-foot">
+        <span>weak {mon.weaknesses?.length ? <><Pip type={mon.weaknesses[0].type} />×2</> : '–'}</span>
+        <span>retreat {mon.retreat ? <Cost cost={Array(mon.retreat).fill('Colorless')} /> : '–'}</span>
+      </div>}
       {count && count > 1 && <span class="count">×{count}</span>}
     </div>
   );
