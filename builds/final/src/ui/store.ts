@@ -8,7 +8,7 @@ import { speaker } from '../learn/speech';
 import { bestTips } from '../learn/tips';
 import { actorOf, apply, check, createGame, newSeed, other } from '../rules/engine';
 import type { Action, GameEvent, GameState, PlayerId } from '../rules/types';
-import { bumpSlot, carry, dropOutSlot, floatText, lungeSlot } from './fx';
+import { bumpSlot, carry, dropOutSlot, floatText, lungeSlot, stopCarrying } from './fx';
 import { play, setSound } from './sound';
 import { keepAwake } from './wake';
 import { loadMatch, loadSettings, saveMatch, saveSettings, type Saved, type Settings } from './storage';
@@ -17,6 +17,9 @@ export type TipKind = 'rule' | 'no' | 'hint';
 export interface ShownTip { id: number; text: string; kind: TipKind; player: PlayerId }
 export type Sheet = { kind: 'card'; uid: string; owner: PlayerId } | { kind: 'pile'; pile: 'deck' | 'discard' | 'prizes'; owner: PlayerId };
 export interface Drag { uid: string; from: 'hand' | 'slot'; targets: Set<string> }
+
+/** One thing the computer did, or is about to do. `events` and `after` are filled in once it is done. */
+export interface Beat { before: GameState; action: Action; text: string; events?: GameEvent[]; after?: GameState }
 
 const params = new URLSearchParams(location.search);
 /** `?speed=0` skips the waiting. Used by the browser tests. */
@@ -48,10 +51,13 @@ class Store {
   ask: { player: PlayerId; action: Action; caution: Caution } | null = null;
   /** Whose "What can I do?" list is open. */
   moves: PlayerId | null = null;
-  /** What the computer is about to do, said out loud first. */
-  plan: { action: Action; text: string } | null = null;
+  /** The computer's moves since the player last did something, to look back through. Only the view goes back, never the match. */
+  tape: Beat[] = [];
+  at = 0;
+  /** Paused: the computer moves one step for each tap on Forward. */
+  paused = false;
 
-  private botGo: (() => void) | null = null;
+  private botTimer = 0;
   private listeners = new Set<() => void>();
   private run = 0;
   private nextId = 1;
@@ -71,10 +77,14 @@ class Store {
   isBot = (p: PlayerId) => this.solo && p === 1;
   /** The one player whose cards respond right now, or null while something is playing out. */
   get actor(): PlayerId | null {
-    if (!this.view || this.busy || this.view.phase === 'over') return null;
+    if (!this.view || this.busy || this.view.phase === 'over' || this.plan) return null;
     const p = actorOf(this.view);
     return this.isBot(p) ? null : p;
   }
+  /** The computer's move being told right now, whether new or looked back at. */
+  get plan(): Beat | null { return this.tape[this.at] ?? null; }
+  get lookingBack() { return !!this.plan?.events && !this.busy; }
+  get canRewind() { return this.at > 0 || (this.busy && !!this.plan); }
   /** The things to light up as the suggested next move, or as the computer's plan. */
   nextGlow(p: PlayerId): string[] {
     if (this.isBot(p)) return this.plan && !this.busy ? glowOf(this.plan.action) : [];
@@ -119,9 +129,10 @@ class Store {
     this.run++;
     this.quick = quick;
     Object.assign(this, { screen: 'game', match: state, view: state, solo, busy: false, coin: null, banner: null, menu: false, howTo: false,
-      tips: [null, null], lastTip: [null, null], sheets: [null, null], glow: [], drag: null, undoStack: [], ask: null, moves: null, plan: null });
+      tips: [null, null], lastTip: [null, null], sheets: [null, null], glow: [], drag: null, undoStack: [], ask: null, moves: null, tape: [], at: 0, paused: false });
     this.mover = 0;
-    this.botGo = null;
+    clearTimeout(this.botTimer);
+    stopCarrying();
     keepAwake(state.phase !== 'over');
     this.seen.clear();
     this.changed();
@@ -129,7 +140,9 @@ class Store {
   goHome() {
     this.run++;
     this.saved = loadMatch();
-    Object.assign(this, { screen: 'home', match: null, view: null, menu: false, busy: false, coin: null, banner: null, ask: null, moves: null, plan: null });
+    Object.assign(this, { screen: 'home', match: null, view: null, menu: false, busy: false, coin: null, banner: null, ask: null, moves: null, tape: [], at: 0 });
+    clearTimeout(this.botTimer);
+    stopCarrying();
     this.tipTimers.forEach((t) => clearTimeout(t));
     keepAwake(false);
     speaker.stop();
@@ -142,6 +155,7 @@ class Store {
   /** Every tap and drop ends up here. */
   act(player: PlayerId, action: Action, sure = false): boolean {
     if (!this.match || this.busy) return false;
+    if (this.lookingBack) { this.showTip(player, 'You are looking back. Tap Play to catch up first.', 'no'); return false; }
     const before = this.match;
     if (!sure && this.settings.guide && !this.isBot(player) && actorOf(before) === player && !check(before, player, action)) {
       const caution = cautionFor(before, action);
@@ -171,6 +185,8 @@ class Store {
     this.ask = null;
     this.moves = null;
     this.mover = player;
+    if (this.isBot(player)) Object.assign(this.plan!, { events: r.events, after: r.state });
+    else { this.tape = []; this.at = 0; }
     if (r.state.phase === 'over') keepAwake(false);
     this.save();
     void this.playOut(r.events, before, r.state);
@@ -203,7 +219,7 @@ class Store {
   private wait = (ms: number) => new Promise<void>((done) => { const t = ms * SPEED; if (t <= 0) done(); else setTimeout(done, t); });
 
   /** Show events in order, then the table they led to. A new match cancels whatever was still playing. */
-  private async playOut(events: GameEvent[], before: GameState, after: GameState) {
+  private async playOut(events: GameEvent[], before: GameState, after: GameState, again = false) {
     const run = this.run;
     const live = () => run === this.run;
     this.busy = true;
@@ -211,25 +227,28 @@ class Store {
       const split = events.findIndex((e) => e.type === 'checkup');
       const mark = split >= 0 ? (events[split] as Extract<GameEvent, { type: 'checkup' }>) : null;
       if (mark) {
-        await this.scene(events.slice(0, split), before, mark.table, live);
+        await this.scene(events.slice(0, split), before, mark.table, live, again);
         const rest = events.slice(split + 1);
         const eventful = rest.some((e) => e.type === 'damage' || e.type === 'coin');
         if (eventful && live()) { this.banner = 'Between turns'; this.changed(); await this.wait(700); }
-        await this.scene(rest, mark.table, after, live);
-      } else await this.scene(events, before, after, live);
+        await this.scene(rest, mark.table, after, live, again);
+      } else await this.scene(events, before, after, live, again);
     } finally {
-      if (live()) {
-        this.busy = false;
-        this.banner = null;
-        this.coin = null;
-        this.view = this.match;
-        this.changed();
-        this.botSoon();
-      }
+      if (live()) this.settle();
     }
   }
+  /** A move has finished playing out. On to the next one, or back to the match as it really is. */
+  private settle() {
+    if (this.isBot(this.mover) && this.plan) this.at++;
+    this.show();
+    this.botSoon();
+  }
+  private show() {
+    Object.assign(this, { busy: false, banner: null, coin: null, view: this.plan?.before ?? this.match });
+    this.changed();
+  }
 
-  private async scene(events: GameEvent[], before: GameState, after: GameState, live: () => boolean) {
+  private async scene(events: GameEvent[], before: GameState, after: GameState, live: () => boolean, again: boolean) {
     const has = (t: GameEvent['type']) => events.some((e) => e.type === t);
     this.changed();
     const slow = this.isBot(this.mover) && SPEED > 0;
@@ -262,7 +281,7 @@ class Store {
     const sound = cue.find(([t]) => has(t));
     if (sound) play(sound[1]);
     this.view = after;
-    for (const t of bestTips(events, before)) {
+    if (!again) for (const t of bestTips(events, before)) {
       const n = (this.seen.get(`${t.player}${t.key}`) ?? 0) + 1;
       this.seen.set(`${t.player}${t.key}`, n);
       // The walkthrough already says what is next, so small reminders only show once.
@@ -310,27 +329,62 @@ class Store {
     this.changed();
   }
 
+  /** Say the next move, wait long enough to read it, then make it. */
   private botSoon() {
+    clearTimeout(this.botTimer);
     const s = this.match;
-    if (!s || !this.solo || s.phase === 'over' || actorOf(s) !== 1) { if (this.plan) { this.plan = null; this.changed(); } return; }
-    const run = this.run;
-    const action = smartBot(s, { rng: 1 });
-    const text = narrate(s, action);
-    this.plan = { action, text };
-    // Long enough to read it, then a moment to find the card.
-    const time = (this.settings.guide ? Math.max(2600, 1100 + text.length * 48) : 900 + text.length * 16) * SPEED;
+    if (!s || this.busy) return;
+    if (!this.plan) {
+      if (!this.solo || s.phase === 'over' || actorOf(s) !== 1) return;
+      const action = smartBot(s, { rng: 1 });
+      this.tape.push({ before: s, action, text: narrate(s, action) });
+      this.changed();
+    }
+    if (this.paused) return;
+    const { text } = this.plan!;
+    const time = (this.settings.guide ? Math.max(5200, 2200 + text.length * 96) : 1800 + text.length * 32) * SPEED;
     const go = () => {
-      if (run !== this.run || this.match !== s || this.busy) return;
-      // Reading a card or the menu pauses the computer.
-      if (this.sheets[0] || this.menu || this.howTo) { setTimeout(go, 300); return; }
-      this.botGo = null;
-      this.act(1, action);
+      // Reading a card or the menu holds the computer up.
+      if (this.sheets[0] || this.menu || this.howTo) this.botTimer = window.setTimeout(go, 300);
+      else this.step();
     };
-    this.botGo = go;
-    setTimeout(go, time);
-    this.changed();
+    this.botTimer = window.setTimeout(go, time);
   }
-  /** Skip the wait and let the computer make its move now. */
-  hurry() { this.botGo?.(); }
+  private step() {
+    clearTimeout(this.botTimer);
+    const b = this.plan;
+    if (!b || this.busy) return;
+    if (!b.events) { this.act(1, b.action); return; }
+    this.mover = 1;
+    void this.playOut(b.events, b.before, b.after!, true);
+  }
+  /** Drop whatever is still moving. The match itself is already up to date. */
+  private cut() {
+    this.run++;
+    clearTimeout(this.botTimer);
+    stopCarrying();
+  }
+  /** One message further, never more. While a move is still playing out, this jumps to its end. */
+  forward() {
+    if (!this.plan) return;
+    if (!this.busy) this.step();
+    else { this.cut(); this.settle(); }
+  }
+  /** Back to the message before this one, and stay there. */
+  rewind() {
+    if (!this.canRewind) return;
+    const midMove = this.busy;
+    this.cut();
+    if (!midMove) this.at--;
+    Object.assign(this, { paused: true, sheets: [null, null], ask: null, moves: null, glow: [], tips: [null, null] });
+    play('tap');
+    this.show();
+  }
+  togglePause() {
+    this.paused = !this.paused;
+    play('tap');
+    this.changed();
+    this.botSoon();
+  }
 }
 export const store = new Store();

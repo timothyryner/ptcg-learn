@@ -340,17 +340,87 @@ test('1 Player: the computer says what and why, carries its card over, and waits
   await expect(page.locator(`${foe} [data-card=Puddlepup].next`)).toHaveCount(1);
   // Reading a card pauses it, even past the time it would have moved.
   await page.click(`${me} .slot-active`);
-  await page.waitForTimeout(5000);
+  await page.waitForTimeout(8500);
   await expect(page.locator(`${foe} .slot-bench`)).toHaveCount(0);
   await expect(page.locator('[data-sheet=card]')).toHaveCount(1);
   await page.click('[data-act=close]');
   await expect(page.locator('.carried')).toHaveCount(1);
   await expect(page.locator(`${foe} .slot-bench`)).toHaveCount(1);
   await expect(says).toHaveAttribute('data-plan', 'attach');
-  await page.click('[data-act=hurry]');
+  await page.click('[data-act=forward]');
   await expect(page.locator('.carried')).toHaveCount(1, { timeout: 1000 });
   await expect(page.locator(`${foe} .slot-active .pips .pip`)).toHaveCount(1);
   await expect(page.locator('.carried')).toHaveCount(0);
+});
+const botTurn = () => table({ hand: ['Grass Energy'] }, { bench: [{ name: 'Puddlepup' }], hand: ['Water Energy', 'Helpful Teacher', 'Tidehound', 'Cindercub'] }, { current: 1 });
+const tableNow = (page: Page) => page.evaluate(() => [...document.querySelectorAll('.half [aria-label], .hand-card, .pips .pip')].filter((e) => !e.closest('.row-coach')).map((e) => `${e.getAttribute('aria-label') ?? ''}|${(e as HTMLElement).dataset.uid ?? ''}`).join());
+const savedNow = (page: Page) => page.evaluate(() => localStorage.getItem('ptcg-learn/final/match/v1'));
+test('paused, Forward moves the computer exactly one message and stays paused', async ({ page }) => {
+  await open(page, botTurn(), '?speed=0.15', true, true);
+  await page.click('[data-act=pause]');
+  const says = page.locator(`${foe} [data-plan]`);
+  await expect(page.locator('[data-act=pause]')).toHaveAttribute('aria-label', 'Play');
+  for (let i = 0; i < 3; i++) {
+    await expect(says).toHaveAttribute('data-at', `${i}`);
+    await page.click('[data-act=forward]');
+    await expect(says).toHaveAttribute('data-at', `${i + 1}`);
+    const now = await says.textContent(), board = await tableNow(page), saved = await savedNow(page);
+    await page.waitForTimeout(2500); // far longer than its own pause at this speed
+    await expect(says).toHaveAttribute('data-at', `${i + 1}`);
+    expect(await says.textContent()).toBe(now);
+    expect(await tableNow(page)).toBe(board);
+    expect(await savedNow(page)).toBe(saved);
+    await expect(page.locator('[data-act=pause]')).toHaveAttribute('aria-label', 'Play');
+  }
+  await page.click('[data-act=pause]');
+  await expect(page.locator('.whose')).toContainText("Player 1's turn", { timeout: 20_000 });
+});
+test('Rewind shows earlier moves without touching the match, and Forward or Play returns to it', async ({ page }) => {
+  await open(page, botTurn(), '?speed=0', true, true);
+  await expect(page.locator('.whose')).toContainText("Player 1's turn");
+  const end = await tableNow(page), saved = await savedNow(page);
+  const says = page.locator(`${foe} .row-coach p`);
+  const back: string[] = [];
+  while (await page.locator('[data-act=rewind]').isEnabled()) { await page.click('[data-act=rewind]'); back.push(`${await says.textContent()} ${await tableNow(page)}`); }
+  expect(back.length).toBeGreaterThan(3);
+  expect(new Set(back).size).toBe(back.length);
+  // Nothing can be played in the past.
+  await expect(page.locator('[data-playable]')).toHaveCount(0);
+  await drag(page, `${me} [data-card="Grass Energy"]`, `${me} .slot-active`);
+  await expect(page.locator(`${me} [data-tip=no]`)).toContainText('looking back');
+  expect(await savedNow(page)).toBe(saved);
+  // Forward tells the same story in the other direction.
+  for (const was of back.slice(0, -1).reverse()) { await page.click('[data-act=forward]'); await expect.poll(async () => `${await says.textContent()} ${await tableNow(page)}`).toBe(was); }
+  await page.click('[data-act=forward]');
+  await expect(page.locator('[data-act=forward]')).toBeDisabled();
+  await expect.poll(() => tableNow(page)).toBe(end);
+  await page.click('[data-act=rewind]'); await page.click('[data-act=rewind]');
+  await page.click('[data-act=pause]');
+  await expect.poll(() => tableNow(page)).toBe(end);
+  expect(await savedNow(page)).toBe(saved);
+  await page.click(`${me} .deck.glow`);
+  await expect(page.locator('[data-act=rewind]')).toBeDisabled();
+});
+test('Rewind and Forward in the middle of a moving card leave nothing behind', async ({ page }) => {
+  await open(page, botTurn(), '?speed=1', true, true);
+  await page.click('[data-act=pause]');
+  const says = page.locator(`${foe} .row-coach p`);
+  const first = await says.textContent(), board = await tableNow(page);
+  await page.click('[data-act=forward]');
+  await expect(page.locator('.carried')).toHaveCount(1);
+  await page.click('[data-act=rewind]');
+  await expect(page.locator('.carried')).toHaveCount(0);
+  await expect(says).toHaveText(first!);
+  expect(await tableNow(page)).toBe(board);
+  for (const c of await page.locator(`${foe} .hand-card`).all()) await expect(c).toBeVisible();
+  await page.click('[data-act=forward]');
+  await expect(page.locator('.carried')).toHaveCount(1);
+  await page.click('[data-act=forward]'); // skips to the end of the same move
+  await expect(page.locator('.carried')).toHaveCount(0);
+  await expect(says).not.toHaveText(first!);
+  const second = await says.textContent();
+  await page.waitForTimeout(1500);
+  await expect(says).toHaveText(second!);
 });
 test('the screen lock is asked for again after a refusal or a loss, and dropped at Home', async ({ page }) => {
   await page.addInitScript(() => {
@@ -386,7 +456,7 @@ for (const [name, width, height] of [['iPad mini', 744, 1026], ['iPad 9.7', 768,
     const full = table({ active: { name: 'Briarhart', energy: ['Grass', 'Grass', 'Grass', 'Lightning'] }, bench: [{ name: 'Mosshell' }, { name: 'Joltoad' }, { name: 'Fizzfinch' }, { name: 'Cloudlamb' }, { name: 'Dizzymoth' }],
       hand: ['Grass Energy', 'Grass Energy', 'Snack Berry', 'Snack Berry', 'Friend Finder', 'Growth Album', 'Switcheroo', 'Helpful Teacher', 'Fresh Start', 'Budbun', 'Hedgehare', 'Stormcrest'] }, { bench: [{ name: 'Puddlepup' }], hand: ['Fire Energy'] });
     await open(page, full, '?speed=0', false, true);
-    const problems = await page.evaluate(() => {
+    const check = () => page.evaluate(() => {
       const out: string[] = [];
       const portrait = innerHeight > innerWidth;
       document.querySelectorAll<HTMLElement>('.half button, .strip button, .half .prize').forEach((el) => {
@@ -404,7 +474,13 @@ for (const [name, width, height] of [['iPad mini', 744, 1026], ['iPad 9.7', 768,
       if (document.documentElement.scrollWidth > innerWidth) out.push('the page scrolls sideways');
       return out;
     });
-    expect(problems).toEqual([]);
+    expect(await check()).toEqual([]);
+    // The same table against the computer, with its words and playback buttons.
+    await page.evaluate(() => { const k = 'ptcg-learn/final/match/v1', m = JSON.parse(localStorage.getItem(k)!); m.solo = true; localStorage.setItem(k, JSON.stringify(m)); });
+    await page.reload();
+    await page.click('[data-act=resume-game]');
+    await expect(page.locator('.playback .btn')).toHaveCount(3);
+    expect(await check()).toEqual([]);
   });
 
 test('installed copy opens with no internet', async ({ page, context, browserName }) => {

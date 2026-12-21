@@ -14,6 +14,7 @@ WebKit runs automatically in `npm test`. These need a real iPad and have **not**
 - [ ] Ten minutes of play with any magnetic cover taken off: does the screen still go black? Note the last line of the Menu
 - [ ] Someone who has never played finishes a 1 Player game using only the walkthrough
 - [ ] The computer's pace feels right: slow enough to follow, not dull
+- [ ] Rewind, Play/Pause and Forward are easy to hit and do what you expect
 - [ ] From an `https` host: add to Home Screen, turn on Airplane Mode, open, play
 - [ ] Close Safari mid-game, reopen, Keep playing
 - [ ] A seven-year-old finishes a Quick game with no help

@@ -144,11 +144,11 @@ function Coach({ s, p, live, glowEnd, endReady, setup, bot }: { s: GameState; p:
   const guide = store.settings.guide;
   if (bot) return (
     <div class="row-coach">
-      <div class={cx('bubble', store.plan && 'says', (store.plan?.text.length ?? 0) > 90 && 'long')} aria-live="polite" data-plan={store.plan?.action.type}><p>{store.plan?.text ?? (store.busy && actorOf(s) === p ? 'Watch what happens…' : 'The computer is waiting for you.')}</p></div>
-      {store.plan && !store.busy && <button type="button" class="btn small" data-act="hurry" onClick={() => store.hurry()}>Next ›</button>}
+      <div class={cx('bubble', store.plan && 'says', (store.plan?.text.length ?? 0) > 90 && 'long')} aria-live="polite" data-plan={store.plan?.action.type} data-at={store.at}><p>{store.plan?.text ?? (store.busy && actorOf(s) === p ? 'Watch what happens…' : 'The computer is waiting for you.')}</p></div>
+<Playback />
     </div>
   );
-  const line = store.busy ? 'Watch what happens…' : coachLine(s, p, guide);
+  const line = store.lookingBack ? 'You are looking back. Tap Play to catch up.' : store.busy ? 'Watch what happens…' : coachLine(s, p, guide);
   return (
     <div class="row-coach">
       <div class={cx('bubble', (tip?.text ?? line).length > 72 && 'long', tip && `tip tip-${tip.kind}`)} aria-live="polite" data-tip={tip ? tip.kind : undefined}>
@@ -166,6 +166,16 @@ function Coach({ s, p, live, glowEnd, endReady, setup, bot }: { s: GameState; p:
   );
 }
 
+const ICON = { rewind: 'M12 5v14L3 12zM21 5v14l-9-7z', forward: 'M3 5v14l9-7zM12 5v14l9-7z', play: 'M6 4v16l14-8z', pause: 'M6 4h4.500v16H6zM13.500 4H18v16h-4.500z' };
+const Icon = ({ name }: { name: keyof typeof ICON }) => <svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICON[name]} fill="currentColor" /></svg>;
+/** Look back over the computer's turn, hold it, or take it one message at a time. */
+const Playback = () => (
+  <div class="playback" role="group" aria-label="The computer's turn">
+    <button type="button" class="btn small" data-act="rewind" aria-label="Rewind one move" disabled={!store.canRewind} onClick={() => store.rewind()}><Icon name="rewind" /></button>
+    <button type="button" class={cx('btn small', store.paused && 'ready')} data-act="pause" aria-label={store.paused ? 'Play' : 'Pause'} onClick={() => store.togglePause()}><Icon name={store.paused ? 'play' : 'pause'} /></button>
+    <button type="button" class="btn small" data-act="forward" aria-label="Forward one move" disabled={!store.plan} onClick={() => store.forward()}><Icon name="forward" /></button>
+  </div>
+);
 const RATING = { best: 'Try this first', good: 'Helps now', save: 'Can wait', no: 'Not now' };
 
 /** Every kind of move there is, what it would do right now, and why some have to wait. */
