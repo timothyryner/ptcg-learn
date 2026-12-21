@@ -1,5 +1,5 @@
 {
-  "name": "PTCG Learn", "short_name": "PTCG Learn", "start_url": "./", "scope": "./",
+  "name": "Learn Pokémon", "short_name": "Learn Pokémon", "start_url": "./", "scope": "./",
   "display": "standalone", "orientation": "portrait", "background_color": "#f6ecdc", "theme_color": "#33283a",
   "icons": [
     { "src": "icon-180.png", "sizes": "180x180", "type": "image/png" },

@@ -7,9 +7,11 @@ import { cautionFor, glowOf, narrate, nextMove, type Caution } from '../learn/gu
 import { speaker } from '../learn/speech';
 import { bestTips } from '../learn/tips';
 import { actorOf, apply, check, createGame, newSeed, other } from '../rules/engine';
-import type { Action, GameEvent, GameState, PlayerId } from '../rules/types';
+import type { Action, CardInstance, GameEvent, GameState, PlayerId } from '../rules/types';
 import { bumpSlot, carry, dropOutSlot, floatText, lungeSlot, stopCarrying } from './fx';
 import { play, setSound } from './sound';
+import { setVoice } from './voice';
+import { getCard } from '../data';
 import { keepAwake } from './wake';
 import { loadMatch, loadSettings, saveMatch, saveSettings, type Saved, type Settings } from './storage';
 
@@ -64,13 +66,14 @@ class Store {
   private tipTimers: [number, number] = [0, 0];
   private seen = new Map<string, number>();
 
-  constructor() { setSound(this.settings.sound); }
+  constructor() { setSound(this.settings.sound); setVoice(this.settings.voice); }
   subscribe = (f: () => void) => { this.listeners.add(f); return () => { this.listeners.delete(f); }; };
   changed = () => this.listeners.forEach((f) => f());
 
   set(patch: Partial<Settings>) {
     this.settings = { ...this.settings, ...patch };
     setSound(this.settings.sound);
+    setVoice(this.settings.voice);
     saveSettings(this.settings);
     this.changed();
   }
@@ -131,6 +134,7 @@ class Store {
     Object.assign(this, { screen: 'game', match: state, view: state, solo, busy: false, coin: null, banner: null, menu: false, howTo: false,
       tips: [null, null], lastTip: [null, null], sheets: [null, null], glow: [], drag: null, undoStack: [], ask: null, moves: null, tape: [], at: 0, paused: false });
     this.mover = 0;
+    this.order = [[], []];
     clearTimeout(this.botTimer);
     stopCarrying();
     keepAwake(state.phase !== 'over');
@@ -245,6 +249,7 @@ class Store {
   }
   private show() {
     Object.assign(this, { busy: false, banner: null, coin: null, view: this.plan?.before ?? this.match });
+    this.sayPlan();
     this.changed();
   }
 
@@ -338,6 +343,7 @@ class Store {
       if (!this.solo || s.phase === 'over' || actorOf(s) !== 1) return;
       const action = smartBot(s, { rng: 1 });
       this.tape.push({ before: s, action, text: narrate(s, action) });
+      this.sayPlan();
       this.changed();
     }
     if (this.paused) return;
@@ -380,11 +386,60 @@ class Store {
     play('tap');
     this.show();
   }
+  private saidPlan: Beat | null = null;
+  /** Read the computer's words once each time a new message shows. */
+  private sayPlan() {
+    const b = this.plan;
+    if (b && b !== this.saidPlan) speaker.say(b.text, 1);
+    this.saidPlan = b;
+  }
+
+  /** How each player's hand is laid out: grouped by kind at first, then however they arrange it. */
+  private order: [string[], string[]] = [[], []];
+  handOf<T extends CardInstance>(p: PlayerId, hand: T[]): T[] {
+    // Cards that leave the hand keep their place in the list, so a rewound card comes back where it was.
+    for (const c of hand) this.cardOf.set(c.uid, c.cardId);
+    const all = this.order[p];
+    const key = (u: string) => sortKey(this.cardOf.get(u)!);
+    const fresh = hand.filter((c) => !all.includes(c.uid)).sort((a, b) => sortKey(a.cardId).localeCompare(sortKey(b.cardId)));
+    for (const c of fresh) {
+      const k = sortKey(c.cardId);
+      const twin = lastIndex(all, (u) => key(u) === k), kin = lastIndex(all, (u) => key(u)[0] === k[0]);
+      const later = all.findIndex((u) => key(u)[0] > k[0]);
+      all.splice(twin >= 0 ? twin + 1 : kin >= 0 ? kin + 1 : later >= 0 ? later : all.length, 0, c.uid);
+    }
+    const byUid = new Map(hand.map((c) => [c.uid, c]));
+    return all.filter((u) => byUid.has(u)).map((u) => byUid.get(u)!);
+  }
+  private cardOf = new Map<string, string>();
+  /** A card dropped back among the others moves to where it was let go. */
+  moveInHand(p: PlayerId, uid: string, x: number) {
+    const row = document.querySelector(`.half.p${p} .row-hand`);
+    if (!row || !this.order[p].includes(uid)) return;
+    const shown = new Set([...row.querySelectorAll<HTMLElement>('[data-uid]')].map((e) => e.dataset.uid!));
+    const rest = this.order[p].filter((u) => u !== uid && shown.has(u));
+    const mid = (u: string) => { const b = row.querySelector(`[data-uid="${u}"]`)?.getBoundingClientRect(); return b ? b.left + b.width / 2 : 0; };
+    const ltr = rest.length < 2 || mid(rest[0]) < mid(rest[rest.length - 1]);
+    const at = rest.filter((u) => (ltr ? mid(u) < x : mid(u) > x)).length;
+    rest.splice(at, 0, uid);
+    // Keep cards not in the hand right now in their old places among the rest.
+    const gone = this.order[p].filter((u) => u !== uid && !shown.has(u));
+    this.order[p] = [...rest, ...gone];
+    play('tap');
+    this.changed();
+  }
   togglePause() {
     this.paused = !this.paused;
     play('tap');
     this.changed();
     this.botSoon();
   }
+}
+const lastIndex = <T,>(a: T[], f: (x: T) => boolean) => { for (let i = a.length - 1; i >= 0; i--) if (f(a[i])) return i; return -1; };
+/** Pokémon first (Basic, then Stage 1, then Stage 2), then Trainers, then Energy; the same cards side by side. */
+export function sortKey(cardId: string) {
+  const c = getCard(cardId);
+  const at = c.category === 'Pokemon' ? `0${{ Basic: 0, Stage1: 1, Stage2: 2 }[c.stage]}` : c.category === 'Trainer' ? `1${c.trainerType === 'Supporter' ? 1 : 0}` : '20';
+  return `${at}${c.name}`;
 }
 export const store = new Store();

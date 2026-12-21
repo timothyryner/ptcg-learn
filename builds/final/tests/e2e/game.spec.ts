@@ -422,6 +422,44 @@ test('Rewind and Forward in the middle of a moving card leave nothing behind', a
   await page.waitForTimeout(1500);
   await expect(says).toHaveText(second!);
 });
+const handNow = (page: Page, side = me) => page.locator(`${side} .hand-card`).evaluateAll((es) => es.map((e) => (e as HTMLElement).dataset.card));
+test('the hand is grouped by kind, labelled, and can be rearranged by dragging', async ({ page }) => {
+  await open(page, table({ hand: ['Grass Energy', 'Helpful Teacher', 'Hedgehare', 'Snack Berry', 'Budbun', 'Lightning Energy', 'Budbun'] }, {}, { phase: 'draw' }), '?speed=0');
+  expect(await handNow(page)).toEqual(['Budbun', 'Budbun', 'Hedgehare', 'Snack Berry', 'Helpful Teacher', 'Grass Energy', 'Lightning Energy']);
+  await expect(page.locator(`${me} .hand-kind`)).toHaveText(['Pokémon', 'Trainers', 'Energy']);
+  // Drop the last Energy on the far left of the hand.
+  const to = (await page.locator(`${me} .hand-card`).first().boundingBox())!;
+  const from = (await page.locator(`${me} .hand-card`).last().boundingBox())!;
+  await page.mouse.move(from.x + from.width / 2, from.y + 40); await page.mouse.down();
+  await page.mouse.move(from.x, from.y + 30, { steps: 4 }); await page.mouse.move(to.x + 4, to.y + 40, { steps: 10 }); await page.mouse.up();
+  await expect.poll(() => handNow(page)).toEqual(['Lightning Energy', 'Budbun', 'Budbun', 'Hedgehare', 'Snack Berry', 'Helpful Teacher', 'Grass Energy']);
+  // A new card joins its own kind, and the player's order stays.
+  await page.click(`${me} .deck`);
+  const now = await handNow(page);
+  expect(now.slice(0, 3)).toEqual(['Lightning Energy', 'Budbun', 'Budbun']);
+  expect(now).toHaveLength(8);
+});
+test('Read aloud says the tips and the computer\'s words, and the Menu switch turns it off', async ({ page }) => {
+  await page.addInitScript(() => {
+    const said: string[] = ((window as unknown as { said: string[] }).said = []);
+    class U { text: string; volume = 1; rate = 1; lang = ''; voice = null; constructor(t: string) { this.text = t; } }
+    Object.defineProperty(window, 'SpeechSynthesisUtterance', { value: U, configurable: true });
+    Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: { getVoices: () => [], addEventListener() {}, cancel() {}, speak: (u: U) => { if (u.volume) said.push(u.text); } } });
+  });
+  const said = () => page.evaluate(() => (window as unknown as { said: string[] }).said);
+  await open(page, botTurn(), '?speed=0.15', true, true);
+  await page.click('[data-act=pause]');
+  await page.click('[data-act=forward]');
+  const words = page.locator(`${foe} .row-coach p`);
+  await expect.poll(said).toContain((await words.textContent())!.replace(/\bHP\b/g, 'H P'));
+  await page.click('[data-act=menu]');
+  await page.click('[data-act=voice]');
+  await page.click('[data-act=resume]');
+  const before = (await said()).length;
+  await page.click('[data-act=forward]');
+  await page.waitForTimeout(600);
+  expect((await said()).length).toBe(before);
+});
 test('the screen lock is asked for again after a refusal or a loss, and dropped at Home', async ({ page }) => {
   await page.addInitScript(() => {
     const w = window as unknown as { asked: number; held: EventTarget | null; refuse: boolean };
@@ -490,7 +528,7 @@ test('installed copy opens with no internet', async ({ page, context, browserNam
   await expect.poll(() => page.evaluate(async () => (await caches.keys()).length)).toBe(1);
   await context.setOffline(true);
   await page.reload();
-  await expect(page.locator('h1')).toHaveText('PTCG Learn');
+  await expect(page.locator('h1')).toHaveText('Learn Pokémon');
   await page.click('[data-act=play]');
   await expect(page.locator('.board')).toBeVisible();
 });

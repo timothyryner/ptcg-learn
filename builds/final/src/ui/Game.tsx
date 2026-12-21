@@ -48,7 +48,7 @@ export function Game() {
 function Menu() {
   const [sure, setSure] = useState(false);
   const close = () => { store.menu = false; store.changed(); };
-  const { helper, names, guide, sound } = store.settings;
+  const { helper, names, guide, sound, voice } = store.settings;
   return (
     <div class="veil" onClick={(e) => e.target === e.currentTarget && close()}>
       <div class="panel menu" role="dialog" aria-label="Menu">
@@ -64,6 +64,7 @@ function Menu() {
           <button type="button" class="btn" data-act="home" onClick={() => store.goHome()}>Save and quit</button>
           <label class="switch"><input type="checkbox" data-act="guide" checked={guide} onChange={() => store.set({ guide: !guide })} /><span>Walkthrough<small>Shows your next move and why</small></span></label>
           <label class="switch"><input type="checkbox" data-act="sound" checked={sound} onChange={() => store.set({ sound: !sound })} /><span>Sound</span></label>
+          <label class="switch"><input type="checkbox" data-act="voice" checked={voice} onChange={() => store.set({ voice: !voice })} /><span>Read aloud<small>Says tips and the computer's moves</small></span></label>
           {([0, 1] as const).filter((p) => !store.isBot(p)).map((p) => (
             <label key={p} class="switch"><input type="checkbox" checked={helper[p]} onChange={() => store.set({ helper: helper.map((h, i) => (i === p ? !h : h)) as [boolean, boolean] })} />
               <span>Extra help for {store.match?.players[p].name ?? names[p]}<small>Bigger words, slower tips</small></span></label>

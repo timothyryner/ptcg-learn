@@ -12,9 +12,11 @@ export interface Settings {
   sound: boolean;
   /** Walkthrough: names the next move and why, and asks before a move a beginner may regret. */
   guide: boolean;
+  /** Read tips and the computer's words out loud. */
+  voice: boolean;
 }
 export const DEFAULTS: Settings = {
-  names: ['Player 1', 'Player 2'], decks: STARTERS, helper: [true, true], prizes: 3, solo: false, sound: true, guide: true,
+  names: ['Player 1', 'Player 2'], decks: STARTERS, helper: [true, true], prizes: 3, solo: false, sound: true, guide: true, voice: true,
 };
 export interface Saved { match: GameState; solo: boolean; quick?: boolean }
 const MATCH = 'ptcg-learn/final/match/v1';

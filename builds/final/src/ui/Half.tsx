@@ -5,7 +5,7 @@ import { actorOf, legalActions, other, topOf, hpLeft } from '../rules/engine';
 import type { Action, GameState, PlayerId, Slot } from '../rules/types';
 import { AttackRow, Back, CardFace, conditionsOf, Cost, InPlay } from './Card';
 import { SheetView, WinSheet } from './Sheets';
-import { store } from './store';
+import { sortKey, store } from './store';
 
 const cx = (...names: (string | false | null | undefined)[]) => names.filter(Boolean).join(' ');
 
@@ -42,7 +42,13 @@ export function Half({ s, p }: { s: GameState; p: PlayerId }) {
     );
   };
 
-  const n = me.hand.length;
+  const hand = store.handOf(p, me.hand);
+  // A little space between kinds of card, and a label over each kind that says what it is for.
+  const groupOf = (cardId: string) => Number(sortKey(cardId)[0]);
+  let gaps = 0;
+  const at = hand.map((c, i) => (gaps += i && groupOf(c.cardId) !== groupOf(hand[i - 1].cardId) ? 0.45 : 0) + i);
+  const kinds = [0, 1, 2].map((g) => ({ g, idx: hand.flatMap((c, i) => (groupOf(c.cardId) === g ? [at[i]] : [])) })).filter((k) => k.idx.length);
+  const n = hand.length + gaps;
   const setup = s.phase === 'setup';
   const over = s.phase === 'over';
   const sheet = store.sheets[p];
@@ -118,11 +124,14 @@ export function Half({ s, p }: { s: GameState; p: PlayerId }) {
       <Coach s={s} p={p} live={live} glowEnd={glow('end') || !!next('end')} endReady={live && !wait && s.phase === 'main' && !moves.some((m) => m.type !== 'endTurn' && m.type !== 'retreat')} setup={setup} bot={bot} />
 
       <div class="row-hand" data-drop="hand" style={{ '--n': n }}>
-        {me.hand.map((c, i) => {
+        {kinds.length > 1 && kinds.map(({ g, idx }) => (
+          <span key={`k${g}`} class={cx('hand-kind', `kind-${g}`)} data-kind={KINDS[g]} style={{ '--i': (idx[0] + idx[idx.length - 1]) / 2 }}>{KINDS[g]}</span>
+        ))}
+        {hand.map((c, i) => {
           const card = getCard(c.cardId);
           return (
             <button key={c.uid} type="button" class={cx('hand-card', can.has(c.uid) && 'playable', live && !wait && !can.has(c.uid) && 'resting', glow(c.uid) && 'glow', next(c.uid), drag?.uid === c.uid && 'lifted')}
-              style={{ '--i': i }} data-fly={c.uid} data-uid={c.uid} data-card={card.name}
+              style={{ '--i': at[i] }} data-fly={c.uid} data-uid={c.uid} data-card={card.name}
               data-drag={!bot && !wait && !over ? `hand|${p}|${c.uid}` : undefined} data-playable={can.has(c.uid) ? '1' : undefined}
               onClick={() => store.openSheet(store.sideFor(p, true), { kind: 'card', uid: c.uid, owner: p })}>
               <CardFace card={card} />
@@ -166,6 +175,7 @@ function Coach({ s, p, live, glowEnd, endReady, setup, bot }: { s: GameState; p:
   );
 }
 
+const KINDS = ['Pokémon', 'Trainers', 'Energy'];
 const ICON = { rewind: 'M12 5v14L3 12zM21 5v14l-9-7z', forward: 'M3 5v14l9-7zM12 5v14l9-7z', play: 'M6 4v16l14-8z', pause: 'M6 4h4.500v16H6zM13.500 4H18v16h-4.500z' };
 const Icon = ({ name }: { name: keyof typeof ICON }) => <svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICON[name]} fill="currentColor" /></svg>;
 /** Look back over the computer's turn, hold it, or take it one message at a time. */

@@ -14,7 +14,7 @@ export function Home() {
   if (setup) return <Setup back={() => setSetup(false)} />;
   return (
     <main class="home">
-      <h1>PTCG Learn</h1>
+      <h1>Learn Pokémon</h1>
       <div class="hero"><Art card={cardByName('Solmane')} /><Art card={cardByName('Tidalfur')} /></div>
       {saved && <button type="button" class="btn ready resume" data-act="resume-game" onClick={go(() => store.resume())}>
         Keep playing<small>{saved.match.players[0].name} and {saved.match.players[1].name}, {saved.match.turn ? `turn ${saved.match.turn}` : 'getting ready'}</small></button>}
