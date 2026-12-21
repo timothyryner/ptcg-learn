@@ -33,7 +33,7 @@ export function checkInvariants(s: GameState): string[] {
       if (top.category !== 'Pokemon') { bad.push(`${x.uid} is not a Pokemon`); continue; }
       if (x.stack[0].uid !== x.uid) bad.push(`${x.uid} lost its bottom card`);
       if (x.damage < 0 || x.damage > top.hp || x.damage % 10) bad.push(`${x.uid} has ${x.damage} damage on ${top.hp} HP`);
-      if (x.damage >= top.hp && s.phase !== 'over') bad.push(`${x.uid} should be knocked out`);
+      if (x.damage >= top.hp && s.phase !== 'over' && !s.pending.some((q) => q.kind === 'snipe')) bad.push(`${x.uid} should be knocked out`);
       x.stack.forEach((c, n) => {
         const card = getCard(c.cardId);
         const below = n ? getCard(x.stack[n - 1].cardId).name : undefined;
@@ -69,12 +69,12 @@ export function checkTransition(before: GameState, a: Action, after: GameState, 
     const energy = (x: PlayerState) => inPlay(x).flatMap((y) => uids(y.energy));
     const had = new Set(energy(b));
     const added = energy(n).filter((u) => !had.has(u)).length;
-    if (added > 1 || (added === 1 && (a.type !== 'attach' || before.used.energy))) bad.push(`player ${p} attached extra energy`);
+    if (added > 1 || (added === 1 && (a.type !== 'attach' || (before.used.energy && !ev.some((e) => e.type === 'ability' && e.player === p))))) bad.push(`player ${p} attached extra energy`);
 
     // One knockout, exactly one Prize owed to the other player.
     const owed = (x: GameState) => x.pending.filter((q) => q.kind === 'prize' && q.player === p).length;
     const kos = count(ev, 'ko', p === 0 ? 1 : 0);
-    if (after.phase !== 'over' && owed(after) !== owed(before) - taken + kos) bad.push(`player ${p} is owed the wrong number of prizes`);
+    if (after.phase !== 'over' && owed(after) !== Math.min(owed(before) - taken + kos, uids(n.prizes).length)) bad.push(`player ${p} is owed the wrong number of prizes`);
 
     // Cards never come back from the discard pile in this card pool.
     const pile = new Set(uids(n.discard));

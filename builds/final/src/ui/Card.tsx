@@ -6,6 +6,7 @@ import { artSvg, energySvg, paintedAt, TYPE_COLOR } from './art';
 export const kindOf = (c: Card): string => (c.category === 'Trainer' ? c.trainerType : c.types[0]);
 const artCache = new Map<string, string>();
 export function Art({ card }: { card: Card }) {
+  if (card.category === 'Pokemon' && card.art) return <div class="art"><img class="photo" src={card.art} alt="" draggable={false} /></div>;
   const spot = paintedAt(card.name);
   if (spot) return <div class="art"><i class="paint" style={{ backgroundPosition: spot }} /></div>;
   let svg = artCache.get(card.id);
@@ -23,6 +24,13 @@ export const stageWord = (c: Card) => c.category === 'Trainer' ? c.trainerType :
 export function CardFace({ card, count }: { card: Card; count?: number }) {
   const mon = card.category === 'Pokemon' ? card : null;
   const long = card.name.length > 10;
+  // A family card comes with its own printed face.
+  if (mon?.picture) return (
+    <div class="face printed">
+      <img src={mon.picture} alt={mon.name} draggable={false} />
+      {count && count > 1 && <span class="count">×{count}</span>}
+    </div>
+  );
   return (
     <div class={`face card-${card.category.toLowerCase()}`} style={{ '--type': TYPE_COLOR[kindOf(card)] }}>
       <div class="face-top">

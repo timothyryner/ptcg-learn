@@ -1,4 +1,5 @@
 import { STARTERS } from '../data';
+import { loadPack } from '../data/family';
 import { checkInvariants } from '../rules/invariants';
 import type { GameState } from '../rules/types';
 
@@ -21,6 +22,8 @@ export const DEFAULTS: Settings = {
   names: ['Player 1', 'Player 2'], decks: STARTERS, helper: [true, true], prizes: 3, solo: false, sound: true, guide: true, voice: true, voiceName: '',
 };
 export interface Saved { match: GameState; solo: boolean; quick?: boolean }
+// Family cards have to be in the game before a saved match that uses them is checked.
+loadPack();
 const MATCH = 'ptcg-learn/final/match/v1';
 const SETTINGS = 'ptcg-learn/final/settings/v1';
 

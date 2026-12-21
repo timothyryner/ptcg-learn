@@ -3,6 +3,7 @@ import { pathToFileURL } from 'node:url';
 import type { GameState } from '../../src/rules/types';
 import { playUntil, saveText } from '../midgame';
 import { table } from '../table';
+import { TEST_PACK } from '../pack';
 
 // Most tests open the built page straight from the folder, the way a parent would.
 const FILE = pathToFileURL(`${process.cwd()}/index.html`).href;
@@ -597,4 +598,19 @@ test('installed copy opens with no internet', async ({ page, context, browserNam
   await expect(page.locator('h1')).toHaveText('Learn Pokémon');
   await page.click('[data-act=play]');
   await expect(page.locator('.board')).toBeVisible();
+});
+
+test('a family adds its own cards, plays them, and they are still there after a reload', async ({ page }) => {
+  await page.goto(`${FILE}?speed=0&seed=5`);
+  await page.click('[data-act=setup]');
+  await page.setInputFiles('[data-act=add-cards]', { name: 'our-cards.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(TEST_PACK)) });
+  await page.click('[data-act=back]');
+  await page.click('[data-act=ours-1]');
+  await expect(page.locator(`${me} .slot-active`)).toHaveAttribute('aria-label', /Test Dino/);
+  await expect(page.locator(`${foe} .slot-active`)).toHaveAttribute('aria-label', /Test Knight/);
+  await expect(page.locator(`${me} .slot-active .photo`)).toBeVisible();
+  await page.reload();
+  await expect(page.locator('[data-act=ours-0]')).toBeVisible();
+  await page.click('[data-act=resume-game]');
+  await expect(page.locator(`${me} [data-ability]`)).toContainText('Test Flex');
 });

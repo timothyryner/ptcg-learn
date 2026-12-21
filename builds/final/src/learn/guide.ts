@@ -91,6 +91,8 @@ export function why(s: GameState, a: Action, helps = true): string {
     case 'takePrize': return 'You knocked out a Pokémon. Take all your Prizes to win!';
     case 'promote': return `It has ${hpLeft(findSlot(me, a.to)!)} HP left.`;
     case 'choose': return a.uid ? 'It goes in your hand.' : 'Nothing here helps.';
+    case 'ability': return topOf(findSlot(me, a.uid)!).ability!.text;
+    case 'snipe': return `It has ${hpLeft(findSlot(seat(s).foe, a.to)!)} HP left.`;
   }
 }
 
@@ -110,6 +112,8 @@ export function how(s: GameState, a: Action): string {
     case 'takePrize': return 'Tap a glowing Prize card.';
     case 'promote': return `Tap ${on(a.to)}.`;
     case 'choose': return 'Pick a card.';
+    case 'ability': return `Tap ${topOf(findSlot(me, a.uid)!).ability!.name}${a.uid === me.active?.uid ? '' : ' on its card'}.`;
+    case 'snipe': return 'Tap one of their Bench Pokémon.';
   }
 }
 
@@ -129,7 +133,7 @@ export const nextMove = (s: GameState): Rated | null => (s.phase === 'over' ? nu
 
 export type StepId = 'draw' | 'play' | 'energy' | 'attack';
 export interface TurnStep { id: StepId; word: string; state: 'done' | 'now' | 'later' | 'none' }
-const STEP_OF: Partial<Record<Action['type'], StepId>> = { draw: 'draw', playBasic: 'play', evolve: 'play', trainer: 'play', retreat: 'play', choose: 'play', attach: 'energy', attack: 'attack', endTurn: 'attack', takePrize: 'attack' };
+const STEP_OF: Partial<Record<Action['type'], StepId>> = { draw: 'draw', playBasic: 'play', evolve: 'play', trainer: 'play', retreat: 'play', choose: 'play', ability: 'play', snipe: 'attack', attach: 'energy', attack: 'attack', endTurn: 'attack', takePrize: 'attack' };
 
 /** The same four steps every turn, ticked off as they are finished. */
 export function turnSteps(s: GameState): TurnStep[] {
@@ -150,10 +154,10 @@ export function turnSteps(s: GameState): TurnStep[] {
 
 // ---- "What can I do?" ----
 
-export type Kind = 'draw' | 'bench' | 'evolve' | 'trainer' | 'energy' | 'retreat' | 'attack' | 'end' | 'choice';
+export type Kind = 'draw' | 'bench' | 'evolve' | 'trainer' | 'energy' | 'retreat' | 'attack' | 'end' | 'choice' | 'ability';
 /** `best` is the one to try first, `good` helps now, `save` is allowed but better later, `no` is not possible now. */
 export interface Choice { kind: Kind; title: string; why: string; rating: 'best' | 'good' | 'save' | 'no'; action?: Action }
-const KIND_OF: Record<Action['type'], Kind> = { draw: 'draw', playBasic: 'bench', evolve: 'evolve', trainer: 'trainer', attach: 'energy', retreat: 'retreat', attack: 'attack', endTurn: 'end', setupDone: 'end', takePrize: 'choice', promote: 'choice', choose: 'choice' };
+const KIND_OF: Record<Action['type'], Kind> = { draw: 'draw', playBasic: 'bench', evolve: 'evolve', trainer: 'trainer', attach: 'energy', retreat: 'retreat', attack: 'attack', endTurn: 'end', setupDone: 'end', takePrize: 'choice', promote: 'choice', choose: 'choice', ability: 'ability', snipe: 'choice' };
 
 export function choices(s: GameState): Choice[] {
   if (s.phase === 'over') return [];
@@ -186,6 +190,7 @@ export function choices(s: GameState): Choice[] {
     no('trainer', 'Play a Trainer card', t ? refused({ type: 'trainer', uid: t.uid, to: me.bench[0]?.uid ?? me.active?.uid }, 'Nothing in your hand would work right now.') : 'You have no Trainer cards in your hand.');
   }
   if (!one('attach')) no('energy', 'Attach Energy', s.used.energy ? 'Done! You can only attach 1 each turn.' : 'You have no Energy in your hand.');
+  one('ability');
   if (!one('attack')) no('attack', 'Attack', refused({ type: 'attack', index: 0 }, 'Not right now.'));
   if (!one('retreat')) no('retreat', 'Retreat', refused({ type: 'retreat', to: me.bench[0]?.uid ?? '' }, 'Not right now.'));
   const useful = rated.some((m) => m.score > 0);
@@ -200,7 +205,7 @@ export interface Caution { text: string; missing: { title: string; why: string }
 /** Things worth doing before the turn ends, one of each kind. Small extras are left out, so this never nags. */
 function unfinished(s: GameState, ending: boolean): Rated[] {
   const { me } = seat(s);
-  const rated = rateMoves(s).filter((m) => m.score > 0 && (m.action.type === 'attach' ? wants(s, m.action) : m.action.type === 'playBasic' ? me.bench.length < 3 : m.action.type === 'evolve' || m.action.type === 'trainer' || (ending && m.action.type === 'attack')));
+  const rated = rateMoves(s).filter((m) => m.score > 0 && (m.action.type === 'attach' ? wants(s, m.action) : m.action.type === 'playBasic' ? me.bench.length < 3 : m.action.type === 'evolve' || m.action.type === 'trainer' || m.action.type === 'ability' || (ending && m.action.type === 'attack')));
   const kinds = [...new Set(rated.map((m) => m.action.type))];
   return kinds.map((k) => best(rated.filter((m) => m.action.type === k))!).sort((a, b) => b.score - a.score).slice(0, 3);
 }
@@ -275,6 +280,8 @@ export function narrate(s: GameState, a: Action): string {
     case 'endTurn': return s.turn === 1 ? 'I went first, so I cannot attack yet. I end my turn.' : 'I cannot attack yet and have nothing else to play. I end my turn.';
     case 'takePrize': return 'I knocked out a Pokémon, so I take a Prize card.';
     case 'promote': return `My Active was knocked out. I send in ${on(a.to)}.`;
+    case 'ability': return `I use ${topOf(findSlot(me, a.uid)!).ability!.name}!`;
+    case 'snipe': return `My attack also hits ${topOf(findSlot(seat(s).foe, a.to)!).name} on your Bench.`;
     case 'choose': return a.uid ? `I pick ${held(s, a.uid).name} and put it in my hand.` : 'Nothing here helps me, so I skip.';
   }
 }

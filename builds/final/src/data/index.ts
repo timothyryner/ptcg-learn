@@ -9,6 +9,15 @@ export interface DeckList {
 
 export const CARDS = cardsJson as unknown as Card[];
 export const DECKS = decksJson as DeckList[];
+/** Family cards added on this device. Their ids all start with this. */
+export const OURS = 'our-';
+export function setFamilyCards(cards: Card[], decks: DeckList[]) {
+  for (let i = CARDS.length - 1; i >= 0; i--) if (CARDS[i].id.startsWith(OURS)) { byId.delete(CARDS[i].id); CARDS.splice(i, 1); }
+  for (let i = DECKS.length - 1; i >= 0; i--) if (DECKS[i].id.startsWith(OURS)) DECKS.splice(i, 1);
+  for (const c of cards) { CARDS.push(c); byId.set(c.id, c); }
+  DECKS.push(...decks);
+}
+export const familyDecks = () => DECKS.filter((d) => d.id.startsWith(OURS));
 /** The painted pair: what "Play now" deals, and the first choice everywhere. */
 export const STARTERS: [string, string] = ['team-sun', 'team-sea'];
 const byId = new Map(CARDS.map((c) => [c.id, c]));

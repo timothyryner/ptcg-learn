@@ -1,6 +1,6 @@
 // The shape of a match. Plain JSON all the way down, so a match can be saved, cloned and replayed.
 
-export type EnergyType = 'Grass' | 'Fire' | 'Water' | 'Lightning' | 'Colorless';
+export type EnergyType = 'Grass' | 'Fire' | 'Water' | 'Lightning' | 'Metal' | 'Fighting' | 'Colorless';
 export type PlayerId = 0 | 1;
 export type Condition = 'poisoned' | 'burned' | 'asleep' | 'paralyzed' | 'confused';
 
@@ -9,7 +9,16 @@ export type AttackEffect =
   | { kind: 'condition'; condition: Condition; coin?: boolean }
   | { kind: 'draw'; count: number }
   | { kind: 'healSelf'; amount: number }
-  | { kind: 'discardEnergy'; count: number };
+  | { kind: 'discardEnergy'; count: number }
+  /** Discard 1 Energy from the other Active. */
+  | { kind: 'stripEnergy'; coin?: boolean }
+  /** Also hit 1 Benched Pokemon on the other side. No Weakness or Resistance. */
+  | { kind: 'benchDamage'; amount: number }
+  /** More damage for each flex used this turn. */
+  | { kind: 'perFlex'; amount: number };
+
+/** `extraAttach`: while Active, 1 more Energy from hand each turn. `shield`: flex to take less damage on the next turn. */
+export interface Ability { name: string; text: string; kind: 'extraAttach' | 'shield'; amount?: number }
 
 export type TrainerEffect =
   | { kind: 'heal'; amount: number }
@@ -39,6 +48,10 @@ export interface PokemonCard extends CardBase {
   weaknesses?: { type: EnergyType; value: string }[];
   resistances?: { type: EnergyType; value: string }[];
   retreat: number;
+  ability?: Ability;
+  /** Family cards only, kept on this device: the whole printed card and its artwork, as data: URLs. */
+  picture?: string;
+  art?: string;
 }
 export interface TrainerCard extends CardBase {
   category: 'Trainer';
@@ -69,6 +82,12 @@ export interface Slot {
   rotated: 'asleep' | 'paralyzed' | 'confused' | null;
   enteredTurn: number;
   evolvedTurn: number;
+  /** Ability used this turn. */
+  abilityUsed?: boolean;
+  /** Damage prevented until this player's next turn. */
+  shield?: number;
+  /** Flexes this player has used this turn. */
+  flexes?: number;
 }
 
 export interface PlayerState {
@@ -85,7 +104,8 @@ export interface PlayerState {
 export type Pending =
   | { kind: 'prize'; player: PlayerId }
   | { kind: 'promote'; player: PlayerId }
-  | { kind: 'search'; player: PlayerId; find: SearchFilter };
+  | { kind: 'search'; player: PlayerId; find: SearchFilter }
+  | { kind: 'snipe'; player: PlayerId; amount: number };
 
 export type WinReason = 'prizes' | 'no-pokemon' | 'deck-out' | 'tie';
 
@@ -121,7 +141,9 @@ export type Action =
   | { type: 'endTurn' }
   | { type: 'takePrize'; slot: number }
   | { type: 'promote'; to: string }
-  | { type: 'choose'; uid: string | null };
+  | { type: 'choose'; uid: string | null }
+  | { type: 'ability'; uid: string }
+  | { type: 'snipe'; to: string };
 
 /** Things that happened, in order. The UI animates and teaches from these; tests audit them. */
 export type GameEvent =
@@ -144,7 +166,8 @@ export type GameEvent =
   | { type: 'coin'; player: PlayerId; heads: boolean; why: string }
   | { type: 'damage'; uid: string; amount: number; why: 'attack' | 'poison' | 'burn' | 'confusion'; weakness?: boolean }
   | { type: 'heal'; uid: string; amount: number }
-  | { type: 'energyDiscarded'; uid: string; count: number }
+  | { type: 'energyDiscarded'; uid: string; count: number; stripped?: boolean }
+  | { type: 'ability'; player: PlayerId; uid: string; name: string }
   | { type: 'condition'; uid: string; condition: Condition }
   | { type: 'recovered'; uid: string; condition: Condition }
   /** Between turns. `table` is the match just before it, so the UI can show the attack first. */
@@ -162,7 +185,7 @@ export type RejectCode =
   | 'evolve-mismatch' | 'one-supporter' | 'supporter-first-turn' | 'trainer-needs-target' | 'not-hurt'
   | 'no-bench' | 'nothing-to-find' | 'deck-empty' | 'one-retreat' | 'retreat-cost' | 'retreat-pay'
   | 'asleep' | 'paralyzed' | 'attack-first-turn' | 'attack-cost' | 'bad-attack' | 'no-prize-there'
-  | 'not-a-choice' | 'pick-bench' | 'bad-action';
+  | 'not-a-choice' | 'pick-bench' | 'bad-action' | 'no-ability' | 'ability-used';
 
 export interface Rejection { code: RejectCode; message: string }
 export type Result =

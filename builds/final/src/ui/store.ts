@@ -116,16 +116,17 @@ class Store {
     void this.playOut(events, state, state);
   }
   /** One tap and both sides are ready: painted decks, creatures already out, 3 Prizes. */
-  startQuick(solo: boolean) {
-    const names = this.settings.names.map((n, i) => n.trim() || `Player ${i + 1}`) as [string, string];
-    const { state, first } = quickMatch(params.has('seed') ? Number(params.get('seed')) : newSeed(), [names[0], solo ? 'Computer' : names[1]]);
+  startQuick(solo: boolean, decks?: [string, string], players?: [string, string]) {
+    const names = players ?? this.settings.names.map((n, i) => n.trim() || `Player ${i + 1}`) as [string, string];
+    const { state, first } = quickMatch(params.has('seed') ? Number(params.get('seed')) : newSeed(), [names[0], solo ? 'Computer' : names[1]], decks);
     this.open(state, solo, true);
     this.save();
     void this.playOut([{ type: 'goesFirst', player: first }], state, state);
   }
   /** Another game of the same kind. */
   again() {
-    if (this.quick) this.startQuick(this.solo);
+    const last = this.match?.players;
+    if (this.quick && last) this.startQuick(this.solo, [last[0].deckId, last[1].deckId], [last[0].name, last[1].name]);
     else this.start(this.match?.prizeCount);
   }
   resume() {

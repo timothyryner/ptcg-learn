@@ -7,6 +7,8 @@ export const REJECT: Record<RejectCode, string | ((x: string) => string)> = {
   'finish-choice': (what) => `First, ${what}.`,
   'nothing-to-choose': 'There is nothing to pick right now.',
   'not-in-hand': 'That card is not in your hand.',
+  'no-ability': 'That Pokémon has no Ability to use.',
+  'ability-used': 'That Ability was already used this turn.',
   'wrong-card': 'That card does not work that way.',
   'setup-only-basic': 'Only Basic Pokémon can come out before the game starts.',
   'setup-need-active': 'Put a Basic Pokémon in your Active spot first.',

@@ -38,6 +38,9 @@ export function energyCounts(slot: Slot): Partial<Record<EnergyType, number>> {
   return out;
 }
 
+/** True when the Active's Ability still allows 1 more Energy this turn. */
+export const canFocus = (p: PlayerState) => !!p.active && !p.active.abilityUsed && topOf(p.active).ability?.kind === 'extraAttach';
+
 /** What is still missing to pay for an attack. Colorless can be paid with anything left over. */
 export function missingEnergy(slot: Slot, cost: EnergyType[]): EnergyType[] {
   const have = energyCounts(slot);
@@ -76,13 +79,14 @@ export function cheapestEnergy(slot: Slot, count: number): string[] {
 }
 
 export function attackDamage(attacker: Slot, attack: Attack, target: Slot): { amount: number; weakness: boolean } {
-  const base = attack.damage ?? 0;
+  const bonus = attack.script?.find((fx) => fx.kind === 'perFlex');
+  const base = (attack.damage ?? 0) + (bonus?.kind === 'perFlex' ? bonus.amount * (attacker.flexes ?? 0) : 0);
   if (!base) return { amount: 0, weakness: false };
   const type = topOf(attacker).types[0];
   const card = topOf(target);
   const weakness = !!card.weaknesses?.some((w) => w.type === type);
   const resist = card.resistances?.find((r) => r.type === type);
-  const amount = Math.max(0, base * (weakness ? 2 : 1) - (resist ? Math.abs(parseInt(resist.value.replace('−', '-'), 10)) : 0));
+  const amount = Math.max(0, base * (weakness ? 2 : 1) - (resist ? Math.abs(parseInt(resist.value.replace('−', '-'), 10)) : 0) - (target.shield ?? 0));
   return { amount, weakness };
 }
 
@@ -92,7 +96,7 @@ const no = (code: RejectCode, detail = ''): Rejection => {
   const m = REJECT[code];
   return { code, message: typeof m === 'string' ? m : m(detail) };
 };
-const CHOICE_WORDS = { prize: 'take a Prize card', promote: 'pick a new Active Pokémon', search: 'pick a card from your deck' };
+const CHOICE_WORDS = { prize: 'take a Prize card', promote: 'pick a new Active Pokémon', search: 'pick a card from your deck', snipe: 'pick a Benched Pokémon to hit' };
 
 /** Is this move allowed? Returns null for yes, or the reason for no. The UI and the bots use this same gate. */
 export function check(s: GameState, player: PlayerId, a: Action): Rejection | null {
@@ -112,12 +116,16 @@ export function check(s: GameState, player: PlayerId, a: Action): Rejection | nu
       if (a.type !== 'promote') return no('finish-choice', CHOICE_WORDS.promote);
       return me.bench.some((b) => b.uid === a.to) ? null : no('pick-bench');
     }
+    if (wait.kind === 'snipe') {
+      if (a.type !== 'snipe') return no('finish-choice', CHOICE_WORDS.snipe);
+      return foe.bench.some((b) => b.uid === a.to) ? null : no('pick-bench');
+    }
     if (a.type !== 'choose') return no('finish-choice', CHOICE_WORDS.search);
     if (a.uid === null) return null;
     const pick = me.deck.find((c) => c.uid === a.uid);
     return pick && matches(pick, wait.find) ? null : no('not-a-choice');
   }
-  if (a.type === 'takePrize' || a.type === 'promote' || a.type === 'choose') return no('nothing-to-choose');
+  if (a.type === 'takePrize' || a.type === 'promote' || a.type === 'choose' || a.type === 'snipe') return no('nothing-to-choose');
 
   const inHand = (uid: string) => me.hand.find((c) => c.uid === uid);
 
@@ -149,7 +157,7 @@ export function check(s: GameState, player: PlayerId, a: Action): Rejection | nu
       const c = inHand(a.uid);
       if (!c) return no('not-in-hand');
       if (cardOf(c).category !== 'Energy') return no('wrong-card');
-      if (s.used.energy) return no('one-energy');
+      if (s.used.energy && !canFocus(me)) return no('one-energy');
       if (findSlot(foe, a.to)) return no('not-your-pokemon');
       return findSlot(me, a.to) ? null : no('energy-needs-pokemon');
     }
@@ -211,6 +219,11 @@ export function check(s: GameState, player: PlayerId, a: Action): Rejection | nu
       const missing = missingEnergy(active, attack.cost);
       return missing.length ? no('attack-cost', energyWords(missing)) : null;
     }
+    case 'ability': {
+      const slot = findSlot(me, a.uid);
+      if (!slot || topOf(slot).ability?.kind !== 'shield') return no('no-ability');
+      return slot.abilityUsed ? no('ability-used') : null;
+    }
     case 'endTurn': return null;
     default: return no('bad-action');
   }
@@ -225,6 +238,7 @@ export function legalActions(s: GameState): Action[] {
   const wait = s.pending[0];
   if (wait?.kind === 'prize') me.prizes.forEach((_, slot) => tries.push({ type: 'takePrize', slot }));
   else if (wait?.kind === 'promote') me.bench.forEach((b) => tries.push({ type: 'promote', to: b.uid }));
+  else if (wait?.kind === 'snipe') s.players[other(player)].bench.forEach((b) => tries.push({ type: 'snipe', to: b.uid }));
   else if (wait) {
     me.deck.forEach((c) => tries.push({ type: 'choose', uid: c.uid }));
     tries.push({ type: 'choose', uid: null });
@@ -243,6 +257,7 @@ export function legalActions(s: GameState): Action[] {
     if (s.phase === 'setup') tries.push({ type: 'setupDone' });
     else {
       me.bench.forEach((b) => tries.push({ type: 'retreat', to: b.uid }));
+      slots.forEach((x) => { if (topOf(x).ability?.kind === 'shield') tries.push({ type: 'ability', uid: x.uid }); });
       topOf(me.active!).attacks.forEach((_, index) => tries.push({ type: 'attack', index }));
       tries.push({ type: 'endTurn' });
     }
@@ -325,7 +340,7 @@ export function apply(prev: GameState, player: PlayerId, a: Action): Result {
 
     case 'playBasic': {
       const c = takeFromHand(a.uid);
-      const slot: Slot = { uid: c.uid, stack: [c], energy: [], damage: 0, poisoned: false, burned: false, rotated: null, enteredTurn: s.turn, evolvedTurn: -1 };
+      const slot: Slot = { uid: c.uid, stack: [c], energy: [], damage: 0, poisoned: false, burned: false, rotated: null, enteredTurn: s.turn, evolvedTurn: -1, ...(me.active?.flexes ? { flexes: me.active.flexes } : {}) };
       const to = me.active ? 'bench' : 'active';
       if (to === 'active') me.active = slot; else me.bench.push(slot);
       ev.push({ type: 'played', player, uid: c.uid, to });
@@ -344,6 +359,10 @@ export function apply(prev: GameState, player: PlayerId, a: Action): Result {
 
     case 'attach': {
       const c = takeFromHand(a.uid);
+      if (s.used.energy) {
+        me.active!.abilityUsed = true;
+        ev.push({ type: 'ability', player, uid: me.active!.uid, name: topOf(me.active!).ability!.name });
+      }
       findSlot(me, a.to)!.energy.push(c);
       s.used.energy = true;
       const card = cardOf(c);
@@ -409,9 +428,30 @@ export function apply(prev: GameState, player: PlayerId, a: Action): Result {
       doAttack(s, player, topOf(me.active!).attacks[a.index], ev);
       ev.push({ type: 'turnEnd', player });
       s.resume = 'checkup';
+      // A Bench hit still to be aimed: knockouts are counted together once it lands.
+      if (s.pending.length) break;
       collectKnockouts(s, ev);
       settle(s, ev);
       break;
+
+    case 'snipe': {
+      const wait = s.pending.shift();
+      if (wait?.kind !== 'snipe') break;
+      benchHit(findSlot(s.players[other(player)], a.to)!, wait.amount, ev);
+      collectKnockouts(s, ev);
+      settle(s, ev);
+      break;
+    }
+
+    case 'ability': {
+      const slot = findSlot(me, a.uid)!;
+      const ability = topOf(slot).ability!;
+      slot.abilityUsed = true;
+      slot.shield = ability.amount ?? 0;
+      for (const x of slotsOf(me)) x.flexes = (x.flexes ?? 0) + 1;
+      ev.push({ type: 'ability', player, uid: a.uid, name: ability.name });
+      break;
+    }
 
     case 'endTurn':
       ev.push({ type: 'turnEnd', player });
@@ -456,6 +496,10 @@ function hurt(slot: Slot, amount: number, why: 'attack' | 'poison' | 'burn' | 'c
   slot.damage = Math.min(topOf(slot).hp, slot.damage + amount);
   ev.push({ type: 'damage', uid: slot.uid, amount, why, weakness });
 }
+function benchHit(slot: Slot, amount: number, ev: GameEvent[]) {
+  const dealt = Math.max(0, amount - (slot.shield ?? 0));
+  if (dealt) hurt(slot, dealt, 'attack', ev);
+}
 function discardEnergy(p: PlayerState, slot: Slot, uids: string[]) {
   p.discard.push(...slot.energy.filter((e) => uids.includes(e.uid)));
   slot.energy = slot.energy.filter((e) => !uids.includes(e.uid));
@@ -470,6 +514,7 @@ function setCondition(x: Slot, c: Condition) {
 function swapActive(p: PlayerState, benchUid: string) {
   const i = p.bench.findIndex((b) => b.uid === benchUid);
   const old = p.active!;
+  delete p.active!.shield;
   clearConditions(old);
   p.active = p.bench[i];
   p.bench[i] = old;
@@ -494,6 +539,21 @@ function doAttack(s: GameState, player: PlayerId, attack: Attack, ev: GameEvent[
   for (const fx of attack.script ?? []) {
     if (fx.kind === 'draw') drawCards(s, player, fx.count, 'effect', ev);
     else if (fx.kind === 'healSelf') heal(attacker, fx.amount, ev);
+    else if (fx.kind === 'perFlex') continue; // counted in the damage
+    else if (fx.kind === 'benchDamage') {
+      const bench = s.players[other(player)].bench;
+      if (bench.length === 1) benchHit(bench[0], fx.amount, ev);
+      else if (bench.length) s.pending.push({ kind: 'snipe', player, amount: fx.amount });
+    } else if (fx.kind === 'stripEnergy') {
+      if (hpLeft(target) <= 0 || !target.energy.length) continue;
+      if (fx.coin) {
+        const heads = flipCoin(s);
+        ev.push({ type: 'coin', player, heads, why: `Heads: ${topOf(target).name} loses 1 Energy!` });
+        if (!heads) continue;
+      }
+      discardEnergy(s.players[other(player)], target, [target.energy[target.energy.length - 1].uid]);
+      ev.push({ type: 'energyDiscarded', uid: target.uid, count: 1, stripped: true });
+    }
     else if (fx.kind === 'discardEnergy') {
       const pay = cheapestEnergy(attacker, fx.count);
       discardEnergy(s.players[player], attacker, pay);
@@ -546,7 +606,11 @@ function collectKnockouts(s: GameState, ev: GameEvent[]) {
       fallen.push(p);
     }
   }
-  for (const p of order) for (const f of fallen) if (other(f) === p) s.pending.push({ kind: 'prize', player: p });
+  // Two knockouts at once can be worth more Prizes than are left, so only those left are owed.
+  for (const p of order) for (const f of fallen) {
+    if (other(f) !== p) continue;
+    if (s.pending.filter((q) => q.kind === 'prize' && q.player === p).length < prizesLeft(s.players[p])) s.pending.push({ kind: 'prize', player: p });
+  }
   // The player about to take a turn picks a new Active first.
   for (const p of [other(s.current), s.current] as PlayerId[]) if (!s.players[p].active) s.pending.push({ kind: 'promote', player: p });
 }
@@ -597,6 +661,8 @@ function nextTurn(s: GameState, ev: GameEvent[]) {
   s.current = other(s.current);
   s.turn++;
   s.used = { energy: false, supporter: false, retreat: false };
+  for (const p of s.players) for (const x of slotsOf(p)) { delete x.abilityUsed; delete x.flexes; }
+  for (const x of slotsOf(s.players[s.current])) delete x.shield;
   ev.push({ type: 'turnStart', player: s.current, turn: s.turn });
   if (s.players[s.current].deck.length === 0) return finish(s, other(s.current), 'deck-out', ev);
   s.phase = 'draw';

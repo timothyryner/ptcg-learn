@@ -1,7 +1,7 @@
 // The coach always knows one good thing to do next, so nobody has to ask a grown-up.
 import { cardOf, getCard } from '../data';
 import { smartBot } from '../ai/bot';
-import { actorOf, findSlot, topOf } from '../rules/engine';
+import { actorOf, findSlot, other, topOf } from '../rules/engine';
 import type { Action, GameState, PlayerId } from '../rules/types';
 import { endReason, glowOf, how, nextMove, why } from './guide';
 
@@ -13,6 +13,7 @@ export function coachLine(s: GameState, player: PlayerId, guide = false): string
   const wait = s.pending[0];
   if (wait?.kind === 'prize') return 'Take a Prize! Tap one of your glowing Prize cards.';
   if (wait?.kind === 'promote') return 'Your Active was knocked out. Tap a Bench Pokémon to send it in.';
+  if (wait?.kind === 'snipe') return 'Your attack hits the Bench too! Tap one of their glowing Bench Pokémon.';
   if (wait) return 'Pick a card from your deck.';
   if (s.phase === 'draw') return 'Your turn! Tap your deck to draw a card.';
   const next = nextMove(s)!.action;
@@ -30,6 +31,7 @@ export function coachLine(s: GameState, player: PlayerId, guide = false): string
     case 'trainer': return `You can play ${nameIn(next.uid)}.`;
     case 'retreat': return `You could swap in ${topOf(findSlot(me, next.to)!).name}.`;
     case 'attack': return 'Ready? Tap an attack! Attacking ends your turn.';
+    case 'ability': return `You can use ${topOf(findSlot(me, next.uid)!).ability!.name}!`;
     default: return `${endReason(s)} Tap End turn.`;
   }
 }
@@ -52,6 +54,8 @@ export function describe(s: GameState, a: Action): string {
     case 'takePrize': return 'take a Prize card';
     case 'promote': return `send in ${mon(a.to)}`;
     case 'choose': return a.uid ? `pick ${card(a.uid)}` : 'skip it';
+    case 'ability': return `use ${topOf(findSlot(me, a.uid)!).ability!.name}`;
+    case 'snipe': return `hit ${topOf(findSlot(s.players[other(actorOf(s))], a.to)!).name} on the Bench`;
   }
 }
 
