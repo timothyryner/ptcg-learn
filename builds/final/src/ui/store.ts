@@ -10,7 +10,7 @@ import { actorOf, apply, check, createGame, newSeed, other } from '../rules/engi
 import type { Action, CardInstance, GameEvent, GameState, PlayerId } from '../rules/types';
 import { bumpSlot, carry, dropOutSlot, floatText, lungeSlot, stopCarrying } from './fx';
 import { play, setSound } from './sound';
-import { setVoice } from './voice';
+import { chooseVoice, setVoice } from './voice';
 import { getCard } from '../data';
 import { keepAwake } from './wake';
 import { loadMatch, loadSettings, saveMatch, saveSettings, type Saved, type Settings } from './storage';
@@ -68,7 +68,7 @@ class Store {
   private tipTimers: [number, number] = [0, 0];
   private seen = new Map<string, number>();
 
-  constructor() { setSound(this.settings.sound); setVoice(this.settings.voice); }
+  constructor() { setSound(this.settings.sound); setVoice(this.settings.voice); chooseVoice(this.settings.voiceName); }
   subscribe = (f: () => void) => { this.listeners.add(f); return () => { this.listeners.delete(f); }; };
   changed = () => this.listeners.forEach((f) => f());
 
@@ -76,6 +76,7 @@ class Store {
     this.settings = { ...this.settings, ...patch };
     setSound(this.settings.sound);
     setVoice(this.settings.voice);
+    chooseVoice(this.settings.voiceName);
     saveSettings(this.settings);
     this.changed();
   }

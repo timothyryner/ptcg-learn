@@ -14,9 +14,11 @@ export interface Settings {
   guide: boolean;
   /** Read tips and the computer's words out loud. */
   voice: boolean;
+  /** Which voice reads, by its address on this device. Empty picks the most natural one. */
+  voiceName: string;
 }
 export const DEFAULTS: Settings = {
-  names: ['Player 1', 'Player 2'], decks: STARTERS, helper: [true, true], prizes: 3, solo: false, sound: true, guide: true, voice: true,
+  names: ['Player 1', 'Player 2'], decks: STARTERS, helper: [true, true], prizes: 3, solo: false, sound: true, guide: true, voice: true, voiceName: '',
 };
 export interface Saved { match: GameState; solo: boolean; quick?: boolean }
 const MATCH = 'ptcg-learn/final/match/v1';

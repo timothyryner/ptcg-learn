@@ -7,6 +7,8 @@ import { Flights } from './fx';
 import { Half } from './Half';
 import { store } from './store';
 import { screenReport } from './wake';
+import { voices } from './voice';
+import { speaker } from '../learn/speech';
 
 const STEP_WORD = { done: 'done', now: 'do this now', later: 'later', none: 'none in hand' };
 
@@ -51,7 +53,8 @@ export function Game() {
 function Menu() {
   const [sure, setSure] = useState(false);
   const close = () => { store.menu = false; store.changed(); };
-  const { helper, names, guide, sound, voice } = store.settings;
+  const { helper, names, guide, sound, voice, voiceName } = store.settings;
+  const choices = voices();
   return (
     <div class="veil" onClick={(e) => e.target === e.currentTarget && close()}>
       <div class="panel menu" role="dialog" aria-label="Menu">
@@ -68,6 +71,11 @@ function Menu() {
           <label class="switch"><input type="checkbox" data-act="guide" checked={guide} onChange={() => store.set({ guide: !guide })} /><span>Walkthrough<small>Shows your next move and why</small></span></label>
           <label class="switch"><input type="checkbox" data-act="sound" checked={sound} onChange={() => store.set({ sound: !sound })} /><span>Sound</span></label>
           <label class="switch"><input type="checkbox" data-act="voice" checked={voice} onChange={() => store.set({ voice: !voice })} /><span>Read aloud<small>Says tips and the computer's moves</small></span></label>
+          {voice && choices.length > 1 && <label class="switch pick"><span>Voice</span>
+            <select data-act="voice-name" value={voiceName} onChange={(e) => { store.set({ voiceName: e.currentTarget.value }); speaker.say('Hi! I will read for you. Do you like my voice?', 0); }}>
+              <option value="">Best available</option>
+              {choices.map((v) => <option key={v.voiceURI} value={v.voiceURI}>{v.name}</option>)}
+            </select></label>}
           {([0, 1] as const).filter((p) => !store.isBot(p)).map((p) => (
             <label key={p} class="switch"><input type="checkbox" checked={helper[p]} onChange={() => store.set({ helper: helper.map((h, i) => (i === p ? !h : h)) as [boolean, boolean] })} />
               <span>Extra help for {store.match?.players[p].name ?? names[p]}<small>Bigger words, slower tips</small></span></label>

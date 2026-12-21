@@ -496,6 +496,23 @@ test('with no helper set up, there is no Ask button', async ({ page }) => {
   await open(page, table({}, {}), '?speed=0');
   await expect(page.locator('[data-act=ask]')).toHaveCount(0);
 });
+test('the most natural voice reads by default, joke voices are hidden, and the Menu choice sticks', async ({ page }) => {
+  await page.addInitScript(() => {
+    const used: string[] = ((window as unknown as { used: string[] }).used = []);
+    class U { volume = 1; rate = 1; lang = ''; voice: { name: string } | null = null; constructor(public text: string) {} }
+    const v = (name: string, uri = name) => ({ name, voiceURI: uri, lang: 'en-US', localService: true });
+    Object.defineProperty(window, 'SpeechSynthesisUtterance', { value: U, configurable: true });
+    Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: { getVoices: () => [v('Zarvox'), v('Samantha', 'compact.Samantha'), v('Evan (Enhanced)'), v('Karen')], addEventListener() {}, cancel() {}, speak: (u: U) => { if (u.volume) used.push(u.voice!.name); } } });
+  });
+  const last = () => page.evaluate(() => (window as unknown as { used: string[] }).used.slice(-1)[0]);
+  await open(page, table({}, {}), '?speed=0');
+  await page.click('[data-act=menu]');
+  await expect(page.locator('[data-act=voice-name] option')).toHaveText(['Best available', 'Evan (Enhanced)', 'Samantha', 'Karen']);
+  await page.selectOption('[data-act=voice-name]', 'Karen');
+  expect(await last()).toBe('Karen');
+  await page.selectOption('[data-act=voice-name]', '');
+  expect(await last()).toBe('Evan (Enhanced)');
+});
 test('the screen lock is asked for again after a refusal or a loss, and dropped at Home', async ({ page }) => {
   await page.addInitScript(() => {
     const w = window as unknown as { asked: number; held: EventTarget | null; refuse: boolean };

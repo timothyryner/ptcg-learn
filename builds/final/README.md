@@ -30,7 +30,7 @@ It starts switched on. Turn it off on the first screen or in the Menu.
 - The bar in the middle ticks off the same four steps every turn: Draw, Play cards, Energy, Attack or end.
 - The computer says what it will do and why, lights up the card, then carries it over slowly. Rewind, Play/Pause and Forward sit beside its words: pause it, then tap Forward to go one message at a time, or Rewind to see a move again. Opening a card or the Menu also holds it up.
 - Your hand is grouped into **Pokémon**, **Trainers** and **Energy**, with a label over each group. Drag a card along your hand to put it where you like; new cards join their own group.
-- **Read aloud** (in the Menu, on by default) says the tips and the computer's words with the iPad's built-in voice, so it works offline. It starts after the first tap.
+- **Read aloud** (in the Menu, on by default) says the tips and the computer's words with the iPad's built-in voice, so it works offline. It starts after the first tap. Pick another voice in the Menu; on an iPad, downloading an Enhanced or Premium English voice (Settings → Accessibility → Spoken Content → Voices) may add better ones.
 - **Ask** answers questions about the table (needs Wi-Fi). The button appears once the helper's server is set up: see [server/ask](server/ask/README.md).
 
 ## If the screen goes black
