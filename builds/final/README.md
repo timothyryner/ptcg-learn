@@ -17,8 +17,8 @@ Over plain Wi-Fi the computer must be on when the page is opened; after that the
 
 **On an iPad with no computer at all:** put this folder on any `https://` static host, open it once in Safari, then Share > Add to Home Screen. From then on it opens offline. (Safari only keeps an offline copy of `https` pages.)
 
-Then: tap **Play now** and put the iPad flat between you. Both teams are already out, so the first move is to draw a card.
-For names, other decks or a 6-Prize game, tap **Names and decks**.
+Then: tap **1 Player** or **2 Players**. Both teams are already out, so the first move is to draw a card.
+**Walkthrough / Guided Help** is on for new players. For names, other decks or a 6-Prize game, tap **More options / Names & decks**.
 
 ## How it helps a seven-year-old
 
@@ -29,7 +29,9 @@ For names, other decks or a 6-Prize game, tap **Names and decks**.
 - **Undo** fixes a slipped finger, unless a card was drawn or a coin was flipped.
 - **Extra help** is set per player: bigger words and slower tips for one, brisk for the other.
 - **Menu > Start over** resets, and asks first. Closing the page saves the match.
-- **Just me** plays against the computer.
+- **1 Player** plays against the computer, which takes its turn slowly and says what it is doing.
+- **Walkthrough / Guided Help** lists your options, highlights playable cards, and asks before you end a turn too early.
+- The **turn checklist** on the top bar is the same every turn: Draw, Play, Energy, Attack.
 
 If there is no sound, check the iPad's silent switch and volume.
 

@@ -125,6 +125,7 @@ export function installDrag(board: HTMLElement): () => void {
     held.ghost.style.transform = `translate(${dx}px,${dy}px) ${held.ghost.classList.contains('ghost-turned') ? 'rotate(180deg)' : ''} scale(1.12)`;
     const t = targetAt(e.clientX, e.clientY, held.legal);
     setHot(t && held.legal.has(t) ? t : null);
+    // Only while a card is actually moving: a tap must still count as a normal touch for iPadOS.
     e.preventDefault();
   };
   const end = (e: PointerEvent, cancelled: boolean) => {
@@ -146,23 +147,24 @@ export function installDrag(board: HTMLElement): () => void {
   const up = (e: PointerEvent) => end(e, false);
   const cancel = (e: PointerEvent) => end(e, true);
   const click = (e: MouseEvent) => { if (swallowClick) { e.stopPropagation(); e.preventDefault(); swallowClick = false; } };
-  const stop = (e: Event) => e.preventDefault();
+  const stopMenu = (e: Event) => e.preventDefault();
+  const stopPinch = (e: Event) => { if (held?.ghost) e.preventDefault(); };
 
   board.addEventListener('pointerdown', down);
   window.addEventListener('pointermove', move, { passive: false });
   window.addEventListener('pointerup', up);
   window.addEventListener('pointercancel', cancel);
   board.addEventListener('click', click, true);
-  board.addEventListener('contextmenu', stop);
-  document.addEventListener('gesturestart', stop);
+  board.addEventListener('contextmenu', stopMenu);
+  document.addEventListener('gesturestart', stopPinch);
   return () => {
     board.removeEventListener('pointerdown', down);
     window.removeEventListener('pointermove', move);
     window.removeEventListener('pointerup', up);
     window.removeEventListener('pointercancel', cancel);
     board.removeEventListener('click', click, true);
-    board.removeEventListener('contextmenu', stop);
-    document.removeEventListener('gesturestart', stop);
+    board.removeEventListener('contextmenu', stopMenu);
+    document.removeEventListener('gesturestart', stopPinch);
     held?.ghost?.remove();
     store.drag = null;
   };

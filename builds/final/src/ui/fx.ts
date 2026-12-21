@@ -63,6 +63,9 @@ export class Flights {
         const fresh = !this.last.has(uid);
         el.animate([{ transform: `translate(${dx}px,${dy}px) scale(${Math.min(2.5, from.width / to.width)})`, zIndex: 5 }, { transform: 'none', zIndex: 5 }],
           { duration: 340 * speed, delay: fresh ? Math.min(order++ * 55, 400) * speed : 0, easing: 'cubic-bezier(.2,.9,.3,1.12)', fill: 'backwards' });
+        el.dataset.flying = '1';
+        const anim = el.getAnimations()[el.getAnimations().length - 1];
+        void anim?.finished.then(() => { delete el.dataset.flying; }).catch(() => { delete el.dataset.flying; });
       });
     }
     this.last = now;

@@ -3,22 +3,26 @@ import { smartBot } from '../ai/bot';
 import { deckById, expandDeck } from '../data';
 import { quickMatch } from '../learn/quick';
 import { hint } from '../learn/coach';
+import { narrate } from '../learn/narrate';
 import { speaker } from '../learn/speech';
 import { bestTips } from '../learn/tips';
+import { cautionFor, type Caution } from '../learn/walkthrough';
 import { actorOf, apply, createGame, newSeed, other } from '../rules/engine';
 import type { Action, GameEvent, GameState, PlayerId } from '../rules/types';
 import { bumpSlot, dropOutSlot, floatText, lungeSlot } from './fx';
 import { play, setSound } from './sound';
 import { loadMatch, loadSettings, saveMatch, saveSettings, type Saved, type Settings } from './storage';
+import { holdScreen } from './wake';
 
 export type TipKind = 'rule' | 'no' | 'hint';
 export interface ShownTip { id: number; text: string; kind: TipKind; player: PlayerId }
 export type Sheet = { kind: 'card'; uid: string; owner: PlayerId } | { kind: 'pile'; pile: 'deck' | 'discard' | 'prizes'; owner: PlayerId };
 export interface Drag { uid: string; from: 'hand' | 'slot'; targets: Set<string> }
+export interface Ask { player: PlayerId; action: Action; caution: Caution }
 
 const params = new URLSearchParams(location.search);
 /** `?speed=0` skips the waiting. Used by the browser tests. */
-const SPEED = Number(params.get('speed') ?? 1);
+export const SPEED = Number(params.get('speed') ?? 1);
 const TIP_SCALE = Number(params.get('tips') ?? 1);
 
 class Store {
@@ -36,12 +40,15 @@ class Store {
   busy = false;
   coin: { heads: boolean; why: string; id: number } | null = null;
   banner: string | null = null;
+  thought: string | null = null;
   tips: [ShownTip | null, ShownTip | null] = [null, null];
   lastTip: [ShownTip | null, ShownTip | null] = [null, null];
   glow: string[] = [];
   sheets: [Sheet | null, Sheet | null] = [null, null];
   drag: Drag | null = null;
   undoStack: GameState[] = [];
+  ask: Ask | null = null;
+  optionsOpen: PlayerId | null = null;
 
   private listeners = new Set<() => void>();
   private run = 0;
@@ -62,11 +69,18 @@ class Store {
   isBot = (p: PlayerId) => this.solo && p === 1;
   /** The one player whose cards respond right now, or null while something is playing out. */
   get actor(): PlayerId | null {
-    if (!this.view || this.busy || this.view.phase === 'over') return null;
+    if (!this.view || this.busy || this.view.phase === 'over' || this.ask) return null;
     const p = actorOf(this.view);
     return this.isBot(p) ? null : p;
   }
   get canUndo() { return this.actor !== null && this.undoStack.length > 0; }
+  get walkthrough() { return this.settings.walkthrough; }
+  /** Card flights and AI pauses. Instant in tests. */
+  get pace() {
+    if (SPEED <= 0) return 0;
+    if (this.solo && this.match && actorOf(this.match) === 1) return this.walkthrough ? 4 : 3.2;
+    return SPEED;
+  }
 
   start(prizes: number = this.settings.prizes) {
     const { names, decks, solo } = this.settings;
@@ -83,7 +97,7 @@ class Store {
   /** One tap and both sides are ready: painted decks, creatures already out, 3 Prizes. */
   startQuick(solo: boolean) {
     const names = this.settings.names.map((n, i) => n.trim() || `Player ${i + 1}`) as [string, string];
-    const { state, first } = quickMatch(params.has('seed') ? Number(params.get('seed')) : newSeed(), [names[0], solo ? 'Computer' : names[1]]);
+    const { state, first } = quickMatch(params.has('seed') ? Number(params.get('seed')) : newSeed(), [names[0], solo ? 'Computer' : names[1]], this.settings.prizes);
     this.open(state, solo, true);
     this.save();
     void this.playOut([{ type: 'goesFirst', player: first }], state, state);
@@ -99,16 +113,19 @@ class Store {
   private open(state: GameState, solo: boolean, quick = false) {
     this.run++;
     this.quick = quick;
-    Object.assign(this, { screen: 'game', match: state, view: state, solo, busy: false, coin: null, banner: null, menu: false, howTo: false,
-      tips: [null, null], lastTip: [null, null], sheets: [null, null], glow: [], drag: null, undoStack: [] });
+    Object.assign(this, { screen: 'game', match: state, view: state, solo, busy: false, coin: null, banner: null, thought: null, menu: false, howTo: false,
+      tips: [null, null], lastTip: [null, null], sheets: [null, null], glow: [], drag: null, undoStack: [], ask: null, optionsOpen: null });
     this.seen.clear();
+    holdScreen(state.phase !== 'over');
     this.changed();
   }
   goHome() {
     this.run++;
     this.saved = loadMatch();
-    Object.assign(this, { screen: 'home', match: null, view: null, menu: false, busy: false, coin: null, banner: null });
+    Object.assign(this, { screen: 'home', match: null, view: null, menu: false, busy: false, coin: null, banner: null, thought: null, ask: null, optionsOpen: null });
+    this.tipTimers.forEach((t) => clearTimeout(t));
     speaker.stop();
+    holdScreen(false);
     this.changed();
   }
   private save() {
@@ -116,8 +133,19 @@ class Store {
   }
 
   /** Every tap and drop ends up here. */
-  act(player: PlayerId, action: Action): boolean {
+  act(player: PlayerId, action: Action, force = false): boolean {
     if (!this.match || this.busy) return false;
+    if (!force && this.walkthrough && !this.isBot(player) && actorOf(this.match) === player) {
+      const caution = cautionFor(this.match, action);
+      if (caution) {
+        this.ask = { player, action, caution };
+        this.glow = caution.glow;
+        this.sheets = [null, null];
+        this.optionsOpen = null;
+        this.changed();
+        return false;
+      }
+    }
     const before = this.match;
     const r = apply(before, player, action);
     if (!r.ok) {
@@ -132,9 +160,24 @@ class Store {
     this.match = r.state;
     this.glow = [];
     this.sheets = [null, null];
+    this.ask = null;
+    this.optionsOpen = null;
     this.save();
+    if (r.state.phase === 'over') holdScreen(false);
     void this.playOut(r.events, before, r.state);
     return true;
+  }
+  stayPut() {
+    if (!this.ask) return;
+    this.glow = this.ask.caution.glow;
+    this.ask = null;
+    this.changed();
+  }
+  goAnyway() {
+    if (!this.ask) return;
+    const { player, action } = this.ask;
+    this.ask = null;
+    this.act(player, action, true);
   }
   undo() {
     if (!this.canUndo) return;
@@ -144,7 +187,7 @@ class Store {
     this.showTip(actorOf(this.match), 'Took it back. Try again!', 'hint');
   }
 
-  private wait = (ms: number) => new Promise<void>((done) => { const t = ms * SPEED; if (t <= 0) done(); else setTimeout(done, t); });
+  private wait = (ms: number) => new Promise<void>((done) => { const t = ms * (SPEED <= 0 ? 0 : SPEED); if (t <= 0) done(); else setTimeout(done, t); });
 
   /** Show events in order, then the table they led to. A new match cancels whatever was still playing. */
   private async playOut(events: GameEvent[], before: GameState, after: GameState) {
@@ -175,11 +218,12 @@ class Store {
 
   private async scene(events: GameEvent[], before: GameState, after: GameState, live: () => boolean) {
     const has = (t: GameEvent['type']) => events.some((e) => e.type === t);
+    const slow = this.solo && actorOf(before) === 1 && SPEED > 0;
     this.changed();
     for (const e of events) {
       if (!live()) return;
       if (e.type === 'goesFirst') { this.banner = `${before.players[e.player].name} goes first!`; play('coin'); this.changed(); await this.wait(1300); this.banner = null; }
-      else if (e.type === 'attack') { play('attack'); lungeSlot(e.uid, SPEED); await this.wait(260); }
+      else if (e.type === 'attack') { play('attack'); lungeSlot(e.uid, slow ? this.pace : SPEED); await this.wait(slow ? 700 : 260); }
       else if (e.type === 'coin') {
         this.coin = { heads: e.heads, why: e.why, id: this.nextId++ };
         play('coin');
@@ -188,9 +232,9 @@ class Store {
         if (!live()) return;
         this.coin = null;
         this.changed();
-      } else if (e.type === 'damage') { floatText(e.uid, `-${e.amount}`, e.weakness ? 'big' : 'hurt', SPEED); bumpSlot(e.uid, SPEED); await this.wait(550); }
+      } else if (e.type === 'damage') { floatText(e.uid, `-${e.amount}`, e.weakness ? 'big' : 'hurt', SPEED); bumpSlot(e.uid, SPEED); await this.wait(slow ? 800 : 550); }
       else if (e.type === 'heal') { floatText(e.uid, `+${e.amount}`, 'heal', SPEED); play('heal'); await this.wait(300); }
-      else if (e.type === 'ko') { play('ko'); dropOutSlot(e.uid, SPEED); await this.wait(520); }
+      else if (e.type === 'ko') { play('ko'); dropOutSlot(e.uid, slow ? this.pace : SPEED); await this.wait(slow ? 900 : 520); }
     }
     if (!live()) return;
     const cue: [GameEvent['type'], string][] = [['win', 'win'], ['prize', 'prize'], ['evolved', 'evolve'], ['attached', 'attach'], ['turnStart', 'turn'], ['draw', 'draw'], ['played', 'place'], ['switched', 'place'], ['retreated', 'place'], ['trainer', 'draw']];
@@ -203,7 +247,7 @@ class Store {
       if (!this.isBot(t.player) && (this.settings.helper[t.player] || n <= 2 || t.weight >= 6)) this.showTip(t.player, t.text, 'rule', t.say);
     }
     this.changed();
-    await this.wait(380);
+    await this.wait(slow ? 900 : 380);
   }
 
   showTip(player: PlayerId, text: string, kind: TipKind, say?: string) {
@@ -231,6 +275,11 @@ class Store {
     this.showTip(player, h.text, 'hint');
   }
   openSheet(at: PlayerId, sheet: Sheet | null) { this.sheets[at] = sheet; if (sheet) play('tap'); this.changed(); }
+  toggleOptions(player: PlayerId) {
+    this.optionsOpen = this.optionsOpen === player ? null : player;
+    play('tap');
+    this.changed();
+  }
   /** Which side of the iPad a sheet should face: whoever is playing, unless it is their own hand. */
   sideFor(owner: PlayerId, isHand: boolean): PlayerId {
     if (this.solo) return 0;
@@ -245,13 +294,19 @@ class Store {
 
   private botSoon() {
     const s = this.match;
-    if (!s || !this.solo || s.phase === 'over' || actorOf(s) !== 1) return;
+    if (!s || !this.solo || s.phase === 'over' || actorOf(s) !== 1) {
+      if (this.thought) { this.thought = null; this.changed(); }
+      return;
+    }
     const run = this.run;
+    const a = smartBot(s, { rng: 1 });
+    this.thought = narrate(s, a);
+    this.changed();
+    const pause = SPEED <= 0 ? 0 : this.walkthrough ? 2200 : 1500;
     setTimeout(() => {
       if (run !== this.run || this.match !== s || this.busy) return;
-      const a = smartBot(s, { rng: 1 });
-      this.act(1, a);
-    }, 850 * SPEED);
+      this.act(1, a, true);
+    }, pause);
   }
 }
 export const store = new Store();

@@ -35,6 +35,11 @@ async function drag(page: Page, from: string, to: string) {
   await page.mouse.up();
 }
 const me = '.half.p0', foe = '.half.p1';
+async function endTurn(page: Page, side: string) {
+  await page.click(`${side} [data-act=end]`);
+  const anyway = page.locator('[data-act=end-anyway]');
+  if (await anyway.count()) await anyway.click();
+}
 
 test('both sides show, and the far side faces the other way', async ({ page }) => {
   await page.goto(`${FILE}?speed=0&seed=4`);
@@ -53,7 +58,7 @@ test('only the player whose turn it is has playable cards, and the other side is
   await drag(page, `${foe} [data-card="Fire Energy"]`, `${foe} .slot-active`);
   await expect(page.locator(`${foe} [data-tip=no]`)).toContainText("turn right now");
   await expect(page.locator(`${foe} .slot-active .pip`)).toHaveCount(0);
-  await page.click(`${me} [data-act=end]`);
+  await endTurn(page, me);
   await expect(page.locator(`${foe} [data-playable]`)).not.toHaveCount(0);
   await expect(page.locator(`${me} [data-playable]`)).toHaveCount(0);
 });
@@ -132,6 +137,7 @@ test('an interrupted drag (a call, a swipe from the edge) changes nothing', asyn
 test('Undo takes back a slip, but not a card that was drawn', async ({ page }) => {
   await open(page, table({ bench: [{ name: 'Budbun' }], hand: ['Grass Energy', 'Helpful Teacher'] }, {}));
   await drag(page, `${me} [data-card="Grass Energy"]`, `${me} .slot-bench`);
+  if (await page.locator('[data-act=do-anyway]').count()) await page.click('[data-act=do-anyway]');
   await page.click(`${me} [data-act=undo]`);
   await expect(page.locator(`${me} [data-card="Grass Energy"]`)).toHaveCount(1);
   await drag(page, `${me} [data-card="Helpful Teacher"]`, `${me} .row-bench .empty`);
@@ -174,7 +180,7 @@ test('start over asks first, then deals a new game', async ({ page }) => {
 test('closing the page mid-game loses nothing', async ({ page }) => {
   await open(page, playUntil(5, (s) => s.phase === 'main' && !s.pending.length && s.current === 0 && s.turn >= 9 && s.players[0].hand.length > 1));
   const look = () => page.evaluate(() => [...document.querySelectorAll('.half [aria-label], .hand-card, .whose')].map((e) => `${e.getAttribute('aria-label') ?? ''}|${(e as HTMLElement).dataset.uid ?? ''}`));
-  await page.click(`${me} [data-act=end]`);
+  await endTurn(page, me);
   await expect(page.locator('.whose')).toContainText('Theo');
   const before = await look();
   await page.reload();
@@ -186,7 +192,8 @@ test('a damaged save is ignored and the game still opens', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('ptcg-learn/final/match/v1', '{"match":{"version":1,"players":[{}]}}'));
   await page.goto(FILE);
   await expect(page.locator('[data-act=resume-game]')).toHaveCount(0);
-  await expect(page.locator('[data-act=play]')).toContainText('Play now');
+  await expect(page.locator('[data-act=play]')).toContainText('2 Players');
+  await expect(page.locator('[data-act=play-solo]')).toContainText('1 Player');
 });
 
 /** Finish a match by tapping only what the screen offers. */
@@ -197,7 +204,7 @@ async function playByTapping(page: Page, seats: string) {
     for (let taps = 0; taps < 4000; taps++) {
       await nap(0);
       if (document.querySelector('.win')) return taps;
-      const next = q('[data-pick]') ?? q('.prize.glow') ?? q('.slot-bench.glow') ?? q('.deck.glow') ?? q('.detail-moves [data-move]:not([data-move=retreat])') ?? q('[data-act=close]')
+      const next = q('[data-act=end-anyway]') ?? q('[data-act=do-anyway]') ?? q('[data-pick]') ?? q('.prize.glow') ?? q('.slot-bench.glow') ?? q('.deck.glow') ?? q('.detail-moves [data-move]:not([data-move=retreat])') ?? q('[data-act=close]')
         ?? q('.hand-card[data-playable]') ?? q('.attack.ready') ?? q('.btn.end');
       next?.click();
       if (!next) await nap(5);
@@ -290,6 +297,82 @@ for (const [name, width, height] of [['iPad mini', 744, 1026], ['iPad 9.7', 768,
     });
     expect(problems).toEqual([]);
   });
+
+test('home screen starts with 1 Player and 2 Players', async ({ page }) => {
+  await page.goto(FILE);
+  await expect(page.locator('[data-act=play-solo]')).toContainText('1 Player');
+  await expect(page.locator('[data-act=play]')).toContainText('2 Players');
+  await expect(page.locator('[data-act=walkthrough]')).toBeVisible();
+  await expect(page.locator('text=Quick game')).toBeVisible();
+  await expect(page.locator('[data-act=setup]')).toContainText('More options');
+  await page.click('[data-act=play-solo]');
+  await expect(page.locator('.board')).toBeVisible();
+  await expect(page.locator('.half.p1 .bubble')).toContainText(/computer|drawing|thinking|Bench|Energy|turn/i);
+});
+
+test('walkthrough lists options and asks before ending a turn too early', async ({ page }) => {
+  await open(page, table({ hand: ['Grass Energy', 'Budbun', 'Helpful Teacher'] }, {}));
+  await expect(page.locator(`${me} .hand-card.walk`)).not.toHaveCount(0);
+  await page.click(`${me} [data-act=options]`);
+  await expect(page.locator('[data-sheet=options]')).toContainText('What are my options?');
+  await expect(page.locator('[data-option=energy]')).toContainText('Attach');
+  await expect(page.locator('[data-option=trainer]')).toContainText('Trainer');
+  await expect(page.locator('[data-option=bench]')).toContainText('Bench');
+  await page.click('[data-sheet=options] [data-act=close]');
+  await page.click(`${me} [data-act=end]`);
+  await expect(page.locator('[data-ask=endTurn]')).toContainText('Are you sure?');
+  await expect(page.locator('[data-ask=endTurn]')).toContainText(/Energy|Bench|Trainer|Budbun|Helpful/i);
+  await page.click('[data-act=stay]');
+  await expect(page.locator('[data-ask]')).toHaveCount(0);
+  await expect(page.locator(`${me} [data-playable]`)).not.toHaveCount(0);
+  await page.click(`${me} [data-act=end]`);
+  await page.click('[data-act=end-anyway]');
+  await expect(page.locator('.whose')).toContainText("Player 2's turn");
+});
+
+test('turn checklist ticks through draw, play, energy and attack', async ({ page }) => {
+  await open(page, table({ hand: ['Grass Energy', 'Cloudlamb'] }, {}, { phase: 'draw' }));
+  await expect(page.locator('[data-check=draw]')).toHaveAttribute('data-state', 'now');
+  await page.click(`${me} .deck`);
+  await expect(page.locator('[data-check=draw]')).toHaveAttribute('data-state', 'done');
+  await expect(page.locator('[data-check=play]')).toHaveAttribute('data-state', 'now');
+  await drag(page, `${me} [data-card=Cloudlamb]`, `${me} .row-bench .empty`);
+  await expect(page.locator('[data-check=energy]')).toHaveAttribute('data-state', 'now');
+  await drag(page, `${me} [data-card="Grass Energy"]`, `${me} .slot-active`);
+  await expect(page.locator('[data-check=energy]')).toHaveAttribute('data-state', 'done');
+  await expect(page.locator('[data-check=attack]')).toHaveAttribute('data-state', 'now');
+});
+
+test('solo computer narrates each move, and ?speed=0 skips the wait', async ({ page }) => {
+  await open(page, table({}, { hand: ['Fire Energy', 'Puddlepup'] }, { current: 1, phase: 'draw' }), '?speed=0', true);
+  await expect.poll(async () => (await page.locator(`${foe} .slot-bench`).count()) + (await page.locator(`${foe} .pips .pip`).count()), { timeout: 8000 }).toBeGreaterThan(0);
+});
+
+test('at normal speed the computer turn shows a thought and a moving card', async ({ page }) => {
+  await open(page, table({}, { hand: ['Fire Energy'] }, { current: 1, phase: 'draw' }), '?speed=1', true);
+  await expect(page.locator('[data-thought]')).toContainText(/drawing a card/i, { timeout: 4000 });
+  await expect.poll(async () => page.locator('[data-flying]').count(), { timeout: 8000 }).toBeGreaterThan(0);
+});
+
+test('768×954 keeps the checklist and walkthrough on screen', async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 954 });
+  await open(page, table({ hand: ['Grass Energy', 'Budbun', 'Helpful Teacher'] }, {}));
+  await expect(page.locator('[data-checklist]')).toBeVisible();
+  await expect(page.locator(`${me} [data-act=options]`)).toBeVisible();
+  await page.click(`${me} [data-act=options]`);
+  await expect(page.locator('[data-sheet=options]')).toBeVisible();
+  const problems = await page.evaluate(() => {
+    const out: string[] = [];
+    const box = (el: Element) => el.getBoundingClientRect();
+    for (const el of document.querySelectorAll('[data-checklist], [data-act=options], [data-sheet=options], .half.p0 .hand-card, .half.p0 .slot-active')) {
+      const b = box(el);
+      if (b.bottom > innerHeight + 1 || b.top < -1 || b.right > innerWidth + 1 || b.left < -1) out.push(`${(el as HTMLElement).className || el.tagName} is clipped`);
+    }
+    if (document.documentElement.scrollWidth > innerWidth) out.push('the page scrolls sideways');
+    return out;
+  });
+  expect(problems).toEqual([]);
+});
 
 test('installed copy opens with no internet', async ({ page, context, browserName }) => {
   test.skip(browserName === 'webkit', 'Playwright WebKit cannot go offline with a service worker; on the iPad checklist instead');

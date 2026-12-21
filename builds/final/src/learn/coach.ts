@@ -3,8 +3,9 @@ import { cardOf, getCard } from '../data';
 import { smartBot } from '../ai/bot';
 import { actorOf, findSlot, legalActions, topOf } from '../rules/engine';
 import type { Action, GameState, PlayerId } from '../rules/types';
+import { usefulLeft } from './walkthrough';
 
-export type Step = 'draw' | 'play' | 'attack' | null;
+export type Step = 'draw' | 'play' | 'energy' | 'attack' | null;
 
 export function coachLine(s: GameState, player: PlayerId): { text: string; step: Step } {
   const actor = actorOf(s);
@@ -28,13 +29,17 @@ export function coachLine(s: GameState, player: PlayerId): { text: string; step:
 
   const evolve = find('evolve');
   if (evolve) return { text: `You can evolve! Drop ${nameIn(evolve.uid)} on ${topOf(findSlot(me, evolve.to)!).name}.`, step: 'play' };
-  if (find('attach')) return { text: 'Drag 1 Energy onto a Pokémon.', step: 'play' };
   const basic = find('playBasic');
   if (basic) return { text: `You can put ${nameIn(basic.uid)} on your Bench.`, step: 'play' };
+  const trainer = find('trainer');
+  if (trainer) return { text: `You can play ${nameIn(trainer.uid)}. Trainer cards help you draw, heal, or find cards.`, step: 'play' };
+  if (find('attach')) return { text: 'Drag 1 Energy onto a Pokémon.', step: 'energy' };
   if (find('attack')) return { text: 'Ready? Tap an attack! Attacking ends your turn.', step: 'attack' };
   if (s.turn === 1) return { text: 'You go first, so no attack this time. Tap End turn.', step: 'attack' };
   const stuck = me.active?.rotated;
   if (stuck === 'asleep' || stuck === 'paralyzed') return { text: `${topOf(me.active!).name} is ${stuck === 'asleep' ? 'Asleep' : 'Paralyzed'} and cannot attack. Tap End turn.`, step: 'attack' };
+  const left = usefulLeft(s);
+  if (left.length) return { text: `You can still ${left[0].title.toLowerCase()}. ${left[0].why}`, step: left[0].id === 'energy' ? 'energy' : left[0].id === 'attack' ? 'attack' : 'play' };
   return { text: 'Not enough Energy to attack yet. Tap End turn.', step: 'attack' };
 }
 

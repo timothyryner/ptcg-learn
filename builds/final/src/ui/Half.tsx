@@ -1,5 +1,6 @@
 import { cardOf, getCard } from '../data';
 import { coachLine } from '../learn/coach';
+import { optionsFor } from '../learn/walkthrough';
 import { actorOf, legalActions, other, topOf, hpLeft } from '../rules/engine';
 import type { Action, GameState, PlayerId, Slot } from '../rules/types';
 import { AttackRow, Back, CardFace, conditionsOf, Cost, InPlay } from './Card';
@@ -22,13 +23,15 @@ export function Half({ s, p }: { s: GameState; p: PlayerId }) {
   const glow = (id: string) => live && store.glow.includes(id);
   const bot = store.isBot(p);
   const helper = store.settings.helper[p] && !bot;
+  const walk = store.walkthrough && live;
 
   const slotView = (slot: Slot, active: boolean) => {
     const promote = wait === 'promote' && !active;
     const draggable = live && !wait && s.phase === 'main';
+    const hot = walk && (promote || moves.some((m) => ('to' in m && m.to === slot.uid) || (m.type === 'attack' && active)));
     const card = topOf(slot);
     return (
-      <button key={slot.uid} type="button" class={cx('slot', active ? 'slot-active' : 'slot-bench', target(`slot:${slot.uid}`) && 'target', (glow(slot.uid) || promote) && 'glow', drag?.uid === slot.uid && 'lifted')}
+      <button key={slot.uid} type="button" class={cx('slot', active ? 'slot-active' : 'slot-bench', target(`slot:${slot.uid}`) && 'target', (glow(slot.uid) || promote) && 'glow', hot && 'walk', drag?.uid === slot.uid && 'lifted')}
         data-slot={slot.uid} data-fly={`slot-${slot.uid}`} data-drop={`slot:${slot.uid}`}
         data-drag={draggable || promote || (!live && !bot && s.phase !== 'over') ? `slot|${p}|${slot.uid}` : undefined}
         data-playable={draggable || promote ? '1' : undefined}
@@ -47,7 +50,7 @@ export function Half({ s, p }: { s: GameState; p: PlayerId }) {
   const prizeSlots = me.prizes.length ? me.prizes : Array(s.prizeCount).fill(null);
 
   return (
-    <section class={cx('half', `p${p}`, p === 1 && (store.solo ? 'upsidedown' : 'turned'), !over && actorOf(s) === p && 'on', helper && 'helper', target('table') && 'target-table')}
+    <section class={cx('half', `p${p}`, p === 1 && (store.solo ? 'upsidedown' : 'turned'), !over && actorOf(s) === p && 'on', helper && 'helper', walk && 'walk-on', target('table') && 'target-table')}
       data-drop="table" data-player={p} aria-label={`${me.name}'s side`}>
       <div class="row-active">
         <button type="button" class={cx('prizes', `prizes-${s.prizeCount}`)} aria-label={`${me.name}'s Prize cards, ${me.prizes.filter(Boolean).length} left`}
@@ -69,7 +72,7 @@ export function Half({ s, p }: { s: GameState; p: PlayerId }) {
           {active && !setup && topOf(active).attacks.map((a, index) => {
             const ok = moves.some((m) => m.type === 'attack' && m.index === index);
             return (
-              <button key={a.name} type="button" class={cx('attack', ok && 'ready', glow(`attack-${index}`) && 'glow')} data-attack={index} data-playable={ok ? '1' : undefined} disabled={bot || over}
+              <button key={a.name} type="button" class={cx('attack', ok && 'ready', walk && ok && 'walk', glow(`attack-${index}`) && 'glow')} data-attack={index} data-playable={ok ? '1' : undefined} disabled={bot || over}
                 onClick={() => store.act(p, { type: 'attack', index })}>
                 <AttackRow slot={active} foe={foe.active} index={index} />
               </button>
@@ -80,7 +83,7 @@ export function Half({ s, p }: { s: GameState; p: PlayerId }) {
 
         <div class="side">
           {active && !setup && (
-            <button type="button" class={cx('retreat', legal('retreat') && 'ready')} disabled={bot || over}
+            <button type="button" class={cx('retreat', legal('retreat') && 'ready', walk && legal('retreat') && 'walk')} data-playable={legal('retreat') ? '1' : undefined} disabled={bot || over}
               onClick={() => { const r = moves.filter((m) => m.type === 'retreat'); if (r.length) store.openSheet(p, { kind: 'card', uid: active.uid, owner: p }); else store.act(p, { type: 'retreat', to: me.bench[0]?.uid ?? '' }); }}>
               Retreat {topOf(active).retreat ? <Cost cost={Array(topOf(active).retreat).fill('Colorless')} /> : <b>free</b>}
             </button>
@@ -94,7 +97,7 @@ export function Half({ s, p }: { s: GameState; p: PlayerId }) {
         </div>
 
         <div class="piles">
-          <button type="button" class={cx('pile deck', live && s.phase === 'draw' && 'glow', glow('deck') && 'glow')} data-pile={`deck-${p}`} data-playable={live && s.phase === 'draw' ? '1' : undefined}
+          <button type="button" class={cx('pile deck', live && s.phase === 'draw' && 'glow', walk && live && s.phase === 'draw' && 'walk', glow('deck') && 'glow')} data-pile={`deck-${p}`} data-playable={live && s.phase === 'draw' ? '1' : undefined}
             aria-label={`${me.name}'s deck, ${me.deck.length} cards`}
             onClick={() => (live && s.phase === 'draw' ? store.act(p, { type: 'draw' }) : store.openSheet(store.sideFor(p, false), { kind: 'pile', pile: 'deck', owner: p }))}>
             {me.deck.length ? <Back /> : <div class="empty-pile" />}<span class="pile-count">{me.deck.length}</span><span class="label">Deck</span>
@@ -118,7 +121,7 @@ export function Half({ s, p }: { s: GameState; p: PlayerId }) {
         {me.hand.map((c, i) => {
           const card = getCard(c.cardId);
           return (
-            <button key={c.uid} type="button" class={cx('hand-card', can.has(c.uid) && 'playable', live && !wait && !can.has(c.uid) && 'resting', glow(c.uid) && 'glow', drag?.uid === c.uid && 'lifted')}
+            <button key={c.uid} type="button" class={cx('hand-card', can.has(c.uid) && 'playable', walk && can.has(c.uid) && 'walk', live && !wait && !can.has(c.uid) && 'resting', glow(c.uid) && 'glow', drag?.uid === c.uid && 'lifted')}
               style={{ '--i': i }} data-fly={c.uid} data-uid={c.uid} data-card={card.name}
               data-drag={!bot && !wait && !over ? `hand|${p}|${c.uid}` : undefined} data-playable={can.has(c.uid) ? '1' : undefined}
               onClick={() => store.openSheet(store.sideFor(p, true), { kind: 'card', uid: c.uid, owner: p })}>
@@ -129,6 +132,7 @@ export function Half({ s, p }: { s: GameState; p: PlayerId }) {
         {!n && <div class="no-hand">No cards in hand</div>}
       </div>
 
+      {store.optionsOpen === p && <Options s={s} p={p} />}
       {over ? <WinSheet s={s} p={p} /> : wait === 'search' ? <SheetView s={s} at={p} sheet="search" /> : sheet && <SheetView s={s} at={p} sheet={sheet} />}
     </section>
   );
@@ -138,18 +142,34 @@ function Coach({ s, p, live, glowEnd, endReady, setup, bot }: { s: GameState; p:
   const tip = store.tips[p];
   const waiting = s.pending.length > 0;
   const ready = setup && !!s.players[p].active;
-  if (bot) return <div class="row-coach"><div class="bubble"><p>{actorOf(s) === p ? 'The computer is thinking…' : 'The computer is waiting for you.'}</p></div></div>;
+  const walk = store.walkthrough && live;
+  if (bot) return <div class="row-coach"><div class="bubble thought-bubble" data-thought-bubble><p>{store.thought && actorOf(s) === p ? store.thought : actorOf(s) === p ? 'The computer is thinking…' : 'The computer is waiting for you.'}</p></div></div>;
   return (
     <div class="row-coach">
       <div class={cx('bubble', tip && `tip tip-${tip.kind}`)} aria-live="polite" data-tip={tip ? tip.kind : undefined}>
         {tip ? <p key={tip.id}>{tip.text}</p> : <p>{store.busy ? 'Watch what happens…' : coachLine(s, p).text}</p>}
         {!tip && store.lastTip[p] && <button type="button" class="again" aria-label="Show the last tip again" onClick={() => store.replayTip(p)}>↻</button>}
       </div>
+      {walk && <button type="button" class="btn small" data-act="options" onClick={() => store.toggleOptions(p)}>Options</button>}
       {live && store.canUndo && <button type="button" class="btn small" data-act="undo" onClick={() => store.undo()}>Undo</button>}
       {live && !waiting && <button type="button" class="btn small" data-act="hint" onClick={() => store.hint(p)}>Hint</button>}
       {live && !waiting && (setup
         ? <button type="button" class={cx('btn end', ready && 'ready', glowEnd && 'glow')} data-act="end" onClick={() => store.act(p, { type: 'setupDone' })}>Ready</button>
-        : <button type="button" class={cx('btn end', endReady && 'ready', glowEnd && 'glow')} data-act="end" onClick={() => store.act(p, { type: 'endTurn' })}>End turn</button>)}
+        : <button type="button" class={cx('btn end', endReady && 'ready', walk && 'walk', glowEnd && 'glow')} data-act="end" data-playable="1" onClick={() => store.act(p, { type: 'endTurn' })}>End turn</button>)}
+    </div>
+  );
+}
+
+function Options({ s, p }: { s: GameState; p: PlayerId }) {
+  const list = optionsFor(s, p);
+  return (
+    <div class="sheet options" data-sheet="options">
+      <header><h2>What are my options?</h2><button type="button" class="btn small" data-act="close" onClick={() => store.toggleOptions(p)}>Close</button></header>
+      <div class="option-list">{list.map((o) => (
+        <button key={o.id} type="button" class="option" data-option={o.id} onClick={() => { store.glow = o.glow; store.optionsOpen = null; store.changed(); }}>
+          <b>{o.title}</b><span>{o.why}</span>
+        </button>
+      ))}</div>
     </div>
   );
 }

@@ -10,9 +10,11 @@ export interface Settings {
   prizes: 3 | 6;
   solo: boolean;
   sound: boolean;
+  /** Guided Help: highlight moves, explain options, and ask before a skipped or shaky play. */
+  walkthrough: boolean;
 }
 export const DEFAULTS: Settings = {
-  names: ['Player 1', 'Player 2'], decks: STARTERS, helper: [true, true], prizes: 3, solo: false, sound: true,
+  names: ['Player 1', 'Player 2'], decks: STARTERS, helper: [true, true], prizes: 3, solo: false, sound: true, walkthrough: true,
 };
 export interface Saved { match: GameState; solo: boolean; quick?: boolean }
 const MATCH = 'ptcg-learn/final/match/v1';

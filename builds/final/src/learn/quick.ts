@@ -19,10 +19,10 @@ function opening(hand: CardInstance[]) {
 }
 
 /** Tries seeds in order until both hands are good first hands. No deck is stacked: the match is exactly what that seed deals. */
-export function quickMatch(from: number, names: [string, string]): { state: GameState; first: PlayerId } {
+export function quickMatch(from: number, names: [string, string], prizes: 3 | 6 = 3): { state: GameState; first: PlayerId } {
   const lists = STARTERS.map((id) => expandDeck(deckById(id))) as [string[], string[]];
   for (let i = 0; i < 20_000; i++) {
-    let { state } = createGame({ seed: (from + i) >>> 0, decks: lists, deckIds: STARTERS, names, prizes: 3 });
+    let { state } = createGame({ seed: (from + i) >>> 0, decks: lists, deckIds: STARTERS, names, prizes });
     if (state.players.some((p) => !opening(p.hand))) continue;
     while (state.phase === 'setup') {
       const p = actorOf(state);
