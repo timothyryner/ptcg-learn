@@ -139,7 +139,8 @@ export function installDrag(board: HTMLElement): () => void {
     const s = store.view;
     const target = cancelled || !s || store.actor !== h.owner ? null : targetAt(e.clientX, e.clientY, h.legal);
     const m = target && s ? meaning(s, h.owner, h.uid, h.from, target) : null;
-    if (!m) store.changed();
+    if (!m && !target && !cancelled && h.from === 'hand' && document.elementsFromPoint(e.clientX, e.clientY).some((el) => el.closest(`.half.p${h.owner} .row-hand`))) store.moveInHand(h.owner, h.uid, e.clientX);
+    else if (!m) store.changed();
     else if ('choose' in m) store.openSheet(h.owner, { kind: 'card', uid: h.uid, owner: h.owner });
     else if (!store.act(h.owner, m)) store.changed();
   };

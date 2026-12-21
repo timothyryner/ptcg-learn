@@ -1,4 +1,4 @@
-# PTCG Learn: the final build
+# Learn Pokémon: the final build
 
 Two kids, one iPad, a real card battle. No accounts, no internet, no grown-up needed.
 
@@ -29,6 +29,8 @@ It starts switched on. Turn it off on the first screen or in the Menu.
 - **Are you sure?** appears before you end your turn or attack with something useful left to do, and before a move you may regret. Go back, or do it anyway.
 - The bar in the middle ticks off the same four steps every turn: Draw, Play cards, Energy, Attack or end.
 - The computer says what it will do and why, lights up the card, then carries it over slowly. Rewind, Play/Pause and Forward sit beside its words: pause it, then tap Forward to go one message at a time, or Rewind to see a move again. Opening a card or the Menu also holds it up.
+- Your hand is grouped into **Pokémon**, **Trainers** and **Energy**, with a label over each group. Drag a card along your hand to put it where you like; new cards join their own group.
+- **Read aloud** (in the Menu, on by default) says the tips and the computer's words with the iPad's built-in voice, so it works offline. It starts after the first tap.
 
 ## If the screen goes black
 
