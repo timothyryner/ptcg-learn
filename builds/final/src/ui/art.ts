@@ -72,10 +72,10 @@ export function paintedAt(name: string): string | null {
 }
 
 export const TYPE_COLOR: Record<string, string> = {
-  Grass: '#3f8f4d', Fire: '#d9502a', Water: '#2f78c4', Lightning: '#d99a0b', Colorless: '#8b8194', Item: '#2f9c95', Supporter: '#a8508c',
+  Grass: '#3f8f4d', Fire: '#d9502a', Water: '#2f78c4', Lightning: '#d99a0b', Metal: '#6f7f90', Fighting: '#b0602c', Colorless: '#8b8194', Item: '#2f9c95', Supporter: '#a8508c',
 };
 const SKY: Record<string, [string, string]> = {
-  Grass: ['#d9f0c4', '#a4d488'], Fire: ['#ffe0bd', '#f5ab7a'], Water: ['#d3ecfb', '#92c8ec'], Lightning: ['#fff2bd', '#f3d166'],
+  Grass: ['#d9f0c4', '#a4d488'], Fire: ['#ffe0bd', '#f5ab7a'], Water: ['#d3ecfb', '#92c8ec'], Lightning: ['#fff2bd', '#f3d166'], Metal: ['#e6eaef', '#b4bec9'], Fighting: ['#f6dcc4', '#d9a176'],
   Colorless: ['#ece6f2', '#c9bfd6'], Item: ['#d5f0ec', '#a2d8d1'], Supporter: ['#f6dcec', '#dfa9cb'],
 };
 const SYMBOL: Record<EnergyType, string> = {
@@ -83,6 +83,8 @@ const SYMBOL: Record<EnergyType, string> = {
   Fire: '<path d="M12 21.5C6.5 21.5 4.5 17.5 5.5 13.5C6.200 11 8 10 8.200 7C10 8 10.500 9.500 10.500 11C12.500 9 13 6 12 2.500C16.500 5 19.500 10 19 15C18.600 19 16 21.500 12 21.500Z" fill="#fff"/>',
   Water: '<path d="M12 2.500C15.500 7.500 18.500 11 18.500 15A6.500 6.500 0 0 1 5.500 15C5.500 11 8.500 7.500 12 2.500Z" fill="#fff"/>',
   Lightning: '<path d="M14 2L5 13.500H11L9 22L19 10H12.500Z" fill="#fff"/>',
+  Metal: '<path d="M2.500 7.500C5 3 19 3 21.500 7.500L14 21H10ZM7 8.500L12 17L17 8.500Z" fill="#fff" fill-rule="evenodd"/><circle cx="12" cy="10" r="2.200" fill="#fff"/>',
+  Fighting: '<path d="M5 9a2 2 0 0 1 4 0V6.500a2 2 0 0 1 4 0V6a2 2 0 0 1 4 0V8a2 2 0 0 1 3.500 1V15C20.500 19 18 21.500 14 21.500H11C7 21.500 5 18 5 15Z" fill="#fff"/>',
   Colorless: '<path d="M12 3L14.600 9.200L21.300 9.800L16.200 14.200L17.800 20.800L12 17.200L6.200 20.800L7.800 14.200L2.700 9.800L9.400 9.200Z" fill="#fff"/>',
 };
 

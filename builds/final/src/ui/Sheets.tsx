@@ -67,6 +67,7 @@ export function SheetView({ s, at, sheet }: { s: GameState; at: PlayerId; sheet:
           {card.category === 'Trainer' && <p class="big">{card.effect}</p>}
           {card.category === 'Trainer' && <p>{card.trainerType === 'Item' ? 'Items: play as many as you like.' : 'Supporters: only 1 each turn.'}</p>}
           {card.category === 'Energy' && <p class="big">Attach it to a Pokémon to pay for attacks. You can attach 1 each turn.</p>}
+          {card.category === 'Pokemon' && card.ability && <div class="detail-attack"><b class="atk-name">Ability: {card.ability.name}</b><span class="atk-text">{card.ability.text}</span></div>}
           {card.category === 'Pokemon' && card.attacks.map((a, i) => slot
             ? <div key={i} class="detail-attack"><AttackRow slot={slot} foe={s.players[other(sheet.owner)].active} index={i} /></div>
             : <div key={i} class="detail-attack"><span class="atk-top"><Cost cost={a.cost} /><b class="atk-name">{a.name}</b>{!!a.damage && <b class="dmg">{a.damage}</b>}</span>{a.effect && <span class="atk-text">{a.effect}</span>}</div>)}

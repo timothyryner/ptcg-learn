@@ -40,6 +40,11 @@ export function rateMoves(s: GameState): { action: Action; score: number }[] {
       case 'takePrize': return 100 - a.slot;
       case 'promote': return 100 + fitness(slot(a.to), foe);
       case 'setupDone': return 1;
+      case 'ability': return 650 + (a.uid === me.active?.uid ? 30 : 0);
+      case 'snipe': {
+        const x = s.players[other(p)].bench.find((b) => b.uid === a.to)!;
+        return 100 - hpLeft(x) / 10;
+      }
       case 'playBasic': {
         const card = cardIn(a.uid) as PokemonCard;
         const full = me.bench.length >= 4 ? -200 : 0;

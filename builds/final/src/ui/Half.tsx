@@ -24,19 +24,22 @@ export function Half({ s, p }: { s: GameState; p: PlayerId }) {
   const suggested = store.nextGlow(p);
   const next = (id: string) => suggested.includes(id) && 'next';
   const bot = store.isBot(p);
+  // Choosing which of this side's Benched Pokémon the other player's attack also hits.
+  const aimed = s.pending[0]?.kind === 'snipe' && s.pending[0].player === other(p) && store.actor === other(p);
   const helper = store.settings.helper[p] && !bot;
 
   const slotView = (slot: Slot, active: boolean) => {
     const promote = wait === 'promote' && !active;
     const draggable = live && !wait && s.phase === 'main';
+    const snipe = aimed && !active;
     const card = topOf(slot);
     return (
-      <button key={slot.uid} type="button" class={cx('slot', active ? 'slot-active' : 'slot-bench', target(`slot:${slot.uid}`) && 'target', (glow(slot.uid) || promote) && 'glow', next(slot.uid), drag?.uid === slot.uid && 'lifted')}
+      <button key={slot.uid} type="button" class={cx('slot', active ? 'slot-active' : 'slot-bench', target(`slot:${slot.uid}`) && 'target', (glow(slot.uid) || promote || snipe) && 'glow', next(slot.uid), drag?.uid === slot.uid && 'lifted')}
         data-slot={slot.uid} data-fly={`slot-${slot.uid}`} data-drop={`slot:${slot.uid}`}
-        data-drag={draggable || promote || (!live && !bot && s.phase !== 'over') ? `slot|${p}|${slot.uid}` : undefined}
+        data-drag={snipe ? undefined : draggable || promote || (!live && !bot && s.phase !== 'over') ? `slot|${p}|${slot.uid}` : undefined}
         data-playable={draggable || promote ? '1' : undefined}
         aria-label={`${card.name}, ${active ? 'Active' : 'Bench'}, ${hpLeft(slot)} HP left${conditionsOf(slot).map((c) => `, ${c}`).join('')}`}
-        onClick={() => (promote ? store.act(p, { type: 'promote', to: slot.uid }) : store.openSheet(store.sideFor(p, false), { kind: 'card', uid: slot.uid, owner: p }))}>
+        onClick={() => (snipe ? store.act(other(p), { type: 'snipe', to: slot.uid }) : promote ? store.act(p, { type: 'promote', to: slot.uid }) : store.openSheet(store.sideFor(p, false), { kind: 'card', uid: slot.uid, owner: p }))}>
         <InPlay slot={slot} active={active} />
       </button>
     );
@@ -76,6 +79,10 @@ export function Half({ s, p }: { s: GameState; p: PlayerId }) {
           {active ? slotView(active, true) : <div class="empty">Active Pokémon</div>}
         </div>
         <div class="attacks">
+          {active && !setup && topOf(active).ability && (topOf(active).ability!.kind === 'shield'
+            ? <button type="button" class={cx('ability', legal('ability') && 'ready', glow(active.uid) && 'glow')} data-ability disabled={bot || over || waiting}
+                onClick={() => store.act(p, { type: 'ability', uid: active.uid })}><b>{topOf(active).ability!.name}</b><span>{active.abilityUsed ? 'Done for this turn' : `Block ${topOf(active).ability!.amount} damage next turn`}</span></button>
+            : <div class="ability" data-ability><b>{topOf(active).ability!.name}</b><span>{active.abilityUsed ? 'Done for this turn' : '1 extra Energy each turn'}</span></div>)}
           {active && !setup && topOf(active).attacks.map((a, index) => {
             const ok = moves.some((m) => m.type === 'attack' && m.index === index);
             return (

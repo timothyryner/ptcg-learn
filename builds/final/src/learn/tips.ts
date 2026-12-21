@@ -49,7 +49,8 @@ export function tipFor(e: GameEvent, before: GameState): Tip | null {
     case 'switched': return tip('switch', e.player, 3, 'Swapped for free! Going to the Bench cures Special Conditions.');
     case 'heal': return tip('heal', owner(e.uid), 3, `${nameOf(e.uid)} healed ${e.amount} damage.`);
     case 'attackFailed': return tip('confused-hit', e.player, 6, `Tails! ${nameOf(e.uid)} was Confused and hurt itself for 30.`);
-    case 'energyDiscarded': return tip('burn-energy', owner(e.uid), 3, `That big attack used up ${e.count} Energy.`);
+    case 'energyDiscarded': return e.stripped ? tip('stripped', owner(e.uid), 4, `${nameOf(e.uid)} lost 1 Energy to that attack.`) : tip('burn-energy', owner(e.uid), 3, `That big attack used up ${e.count} Energy.`);
+    case 'ability': return tip('ability', e.player, 3, `${nameOf(e.uid)} used ${e.name}!`);
     case 'damage':
       if (e.why === 'poison') return tip('poison', owner(e.uid), 3, `Poison did 10 damage to ${nameOf(e.uid)}.`);
       if (e.why === 'burn') return tip('burn', owner(e.uid), 3, `The burn did 20 damage to ${nameOf(e.uid)}.`);

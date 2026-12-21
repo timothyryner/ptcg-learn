@@ -6,6 +6,10 @@ import { defineConfig, type Plugin } from 'vite';
 
 const root = import.meta.dirname;
 
+/** The number on the home screen: when this copy was built, e.g. 2026.12.21-1734. */
+const now = new Date(), two = (n: number) => String(n).padStart(2, '0');
+const stamp = `${now.getFullYear()}.${two(now.getMonth() + 1)}.${two(now.getDate())}-${two(now.getHours())}${two(now.getMinutes())}`;
+
 /** Fold the script and styles into index.html so it opens straight from a folder, then place it next to the README. */
 function onePage(): Plugin {
   return {
@@ -30,6 +34,7 @@ function onePage(): Plugin {
 export default defineConfig({
   root: resolve(root, 'src'),
   base: './',
+  define: { __BUILD__: JSON.stringify(stamp) },
   plugins: [preact(), onePage()],
   build: { outDir: resolve(root, '.build'), emptyOutDir: true, target: 'safari15', cssTarget: 'safari15', assetsInlineLimit: 4_000_000, modulePreload: false },
 });

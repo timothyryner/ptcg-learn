@@ -1,10 +1,13 @@
 import { useState } from 'preact/hooks';
-import { cardByName, DECKS, getCard, STARTERS } from '../data';
+import { cardByName, DECKS, familyDecks, getCard, STARTERS } from '../data';
+import { addPack, removePack } from '../data/family';
 import type { PlayerId } from '../rules/types';
 import { Art, Pip } from './Card';
 import { unlockSound } from './sound';
 import { store } from './store';
 
+/** Set when the game is built. */
+declare const __BUILD__: string;
 const go = (f: () => void) => () => { unlockSound(); f(); };
 const HowButton = () => <button type="button" class="btn" data-act="how" onClick={() => { store.howTo = true; store.changed(); }}>How to play</button>;
 
@@ -22,19 +25,46 @@ export function Home() {
         <button type="button" class={`btn play ${saved ? '' : 'ready'}`} data-act="play-solo" onClick={go(() => store.startQuick(true))}>1 Player<small>You and the computer</small></button>
         <button type="button" class={`btn play ${saved ? '' : 'ready'}`} data-act="play" onClick={go(() => store.startQuick(false))}>2 Players<small>Share the iPad</small></button>
       </div>
+      <OurCards />
       <label class="switch walk"><input type="checkbox" data-act="guide" checked={o.guide} onChange={() => store.set({ guide: !o.guide })} /><span>Walkthrough<small>New here? It shows your next move and why.</small></span></label>
       <div class="home-go">
         <button type="button" class="btn" data-act="setup" onClick={() => setSetup(true)}>More options</button>
         <HowButton />
       </div>
+      <p class="version">Version {__BUILD__}</p>
     </main>
   );
 }
 
-const CHOICES = [...DECKS].sort((a, b) => Number(STARTERS.includes(b.id)) - Number(STARTERS.includes(a.id)));
+/** One tap to play the family's own cards, once they have been added. */
+function OurCards() {
+  const [a, b] = familyDecks();
+  if (!a || !b) return null;
+  // Whoever taps their own name plays that deck, against the other one.
+  const solo = (mine: typeof a, theirs: typeof a) => go(() => store.startQuick(true, [mine.id, theirs.id], [mine.name, 'Computer']));
+  return (
+    <div class="ours" role="group" aria-label="Our cards">
+      <h2>Our cards</h2>
+      <div class="modes">
+        <button type="button" class="btn play" data-act="ours-0" onClick={solo(a, b)}>{a.name}<small>You and the computer</small></button>
+        <button type="button" class="btn play" data-act="ours-1" onClick={solo(b, a)}>{b.name}<small>You and the computer</small></button>
+        <button type="button" class="btn play" data-act="ours-both" onClick={go(() => store.startQuick(false, [a.id, b.id], [a.name, b.name]))}>2 Players<small>{a.name} and {b.name}</small></button>
+      </div>
+    </div>
+  );
+}
 
 function Setup({ back }: { back: () => void }) {
   const { settings: o } = store;
+  const CHOICES = [...DECKS].sort((a, b) => Number(STARTERS.includes(b.id)) - Number(STARTERS.includes(a.id)));
+  const [problem, setProblem] = useState<string | null>(null);
+  const pick = async (input: HTMLInputElement) => {
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    setProblem(await addPack(file));
+    store.changed();
+  };
   const put = <T,>(list: [T, T], p: PlayerId, v: T) => list.map((x, i) => (i === p ? v : x)) as [T, T];
   return (
     <main class="home setup">
@@ -62,8 +92,12 @@ function Setup({ back }: { back: () => void }) {
         <button type="button" aria-pressed={o.prizes === 3} onClick={() => store.set({ prizes: 3 })}>Quick game<small>3 Prizes</small></button>
         <button type="button" aria-pressed={o.prizes === 6} onClick={() => store.set({ prizes: 6 })}>Full game<small>6 Prizes</small></button>
       </div>
+      {problem && <p class="why">{problem}</p>}
       <div class="home-go">
         <button type="button" class="btn" data-act="back" onClick={back}>Back</button>
+        {familyDecks().length
+          ? <button type="button" class="btn" data-act="remove-cards" onClick={() => { removePack(); store.set({ decks: STARTERS }); }}>Remove our cards</button>
+          : <label class="btn add-cards">Add our cards<input type="file" data-act="add-cards" accept=".json,application/json" onChange={(e) => void pick(e.currentTarget)} /></label>}
         <button type="button" class="btn ready start" data-act="start" onClick={go(() => store.start())}>Start</button>
       </div>
     </main>
