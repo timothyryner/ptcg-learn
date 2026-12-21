@@ -492,6 +492,7 @@ test('Ask sends the question and the table, reads the answer, and keeps the comp
   errors.get(page)!.length = 0;
 });
 test('with no helper set up, there is no Ask button', async ({ page }) => {
+  await page.addInitScript(() => { (window as unknown as { PTCG_ASK_URL: string }).PTCG_ASK_URL = ''; });
   await open(page, table({}, {}), '?speed=0');
   await expect(page.locator('[data-act=ask]')).toHaveCount(0);
 });

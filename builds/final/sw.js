@@ -1,5 +1,5 @@
 // Keeps a copy of the game so it opens with no internet. VERSION is stamped in at build time.
-const VERSION = '8fa8955bbdc5';
+const VERSION = '4e303d63b2cf';
 const CACHE = `ptcg-learn-claude-${VERSION}`;
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-512.png'];
 self.addEventListener('install', (e) => {
