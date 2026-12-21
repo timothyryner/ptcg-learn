@@ -141,7 +141,7 @@ function Coach({ s, p, live, glowEnd, endReady, setup, bot }: { s: GameState; p:
   return (
     <div class="row-coach">
       <div class={cx('bubble', tip && `tip tip-${tip.kind}`)} aria-live="polite" data-tip={tip ? tip.kind : undefined}>
-        {tip ? <p key={tip.id}>{tip.text}</p> : <p>{coachLine(s, p).text}</p>}
+        {tip ? <p key={tip.id}>{tip.text}</p> : <p>{store.busy ? 'Watch what happens…' : coachLine(s, p).text}</p>}
         {!tip && store.lastTip[p] && <button type="button" class="again" aria-label="Show the last tip again" onClick={() => store.replayTip(p)}>↻</button>}
       </div>
       {live && store.canUndo && <button type="button" class="btn small" data-act="undo" onClick={() => store.undo()}>Undo</button>}
