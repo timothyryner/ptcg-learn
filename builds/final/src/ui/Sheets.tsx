@@ -121,7 +121,7 @@ export function WinSheet({ s, p }: { s: GameState; p: PlayerId }) {
       {won && <div class="confetti" aria-hidden="true">{Array.from({ length: 24 }, (_, i) => <i key={i} style={{ '--i': i }} />)}</div>}
       <h2>{tie ? "It's a tie!" : won ? 'You win!' : 'Good game!'}</h2>
       <p>{reason}</p>
-      <p class="fine">{prizesLeft(s.players[p])} Prize cards left, {Math.ceil(s.turn / 2)} rounds played</p>
+      <p class="fine">{prizesLeft(s.players[p])} Prize {prizesLeft(s.players[p]) === 1 ? 'card' : 'cards'} left, {Math.ceil(s.turn / 2)} {s.turn <= 2 ? 'round' : 'rounds'} played</p>
       {!store.isBot(p) && <div class="win-buttons">
         {tie ? <button type="button" class="btn ready" onClick={() => store.start(1)}>Tie-breaker: 1 Prize</button> : <button type="button" class="btn ready" data-act="again" onClick={() => store.again()}>Play again</button>}
         <button type="button" class="btn" onClick={() => store.goHome()}>Change decks</button>

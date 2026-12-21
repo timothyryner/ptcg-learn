@@ -24,6 +24,8 @@ async function open(page: Page, match: GameState, query = '?speed=0', solo = fal
   await expect(page.locator('.board')).toBeVisible();
 }
 async function drag(page: Page, from: string, to: string) {
+  // A hand slides over when a card joins or leaves it. Grab the card where it stops, not where it was.
+  await page.locator(from).first().evaluate((el) => Promise.all(el.getAnimations().filter((a) => a instanceof CSSTransition).map((a) => a.finished.catch(() => {}))));
   const a = (await page.locator(from).first().boundingBox())!;
   const b = (await page.locator(to).first().boundingBox())!;
   // Grab the left part: cards in a big hand overlap.
@@ -149,11 +151,12 @@ test('searching the deck: the picker opens, every tile can be chosen', async ({ 
 });
 
 test('knockout, Prize, new Active, win, play again', async ({ page }) => {
-  await open(page, table({ prizes: 1, active: { name: 'Mosshell', energy: ['Grass', 'Grass'] } }, { active: { name: 'Kettlecrab', damage: 50 }, bench: [{ name: 'Puddlepup' }] }));
+  await open(page, table({ prizes: 1, active: { name: 'Mosshell', energy: ['Grass', 'Grass'] } }, { prizes: 1, active: { name: 'Kettlecrab', damage: 50 }, bench: [{ name: 'Puddlepup' }] }));
   await page.click(`${me} [data-attack="1"]`);
   await page.click(`${me} .prize.glow`);
   await expect(page.locator(`${me} .win`)).toContainText('You win!');
   await expect(page.locator(`${foe} .win`)).toContainText('Good game!');
+  await expect(page.locator(`${foe} .win`)).toContainText('1 Prize card left');
   await page.click(`${me} [data-act=again]`);
   await expect(page.locator('.whose')).toContainText('get ready');
 });
