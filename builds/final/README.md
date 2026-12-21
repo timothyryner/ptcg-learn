@@ -28,7 +28,7 @@ It starts switched on. Turn it off on the first screen or in the Menu.
 - **What can I do?** lists every kind of move: what helps now, what can wait, and why the rest is not possible yet.
 - **Are you sure?** appears before you end your turn or attack with something useful left to do, and before a move you may regret. Go back, or do it anyway.
 - The bar in the middle ticks off the same four steps every turn: Draw, Play cards, Energy, Attack or end.
-- The computer says what it will do and why, lights up the card, then carries it over slowly. **Next** skips the wait. Opening a card or the Menu pauses it.
+- The computer says what it will do and why, lights up the card, then carries it over slowly. Rewind, Play/Pause and Forward sit beside its words: pause it, then tap Forward to go one message at a time, or Rewind to see a move again. Opening a card or the Menu also holds it up.
 
 ## If the screen goes black
 

@@ -254,7 +254,7 @@ export function narrate(s: GameState, a: Action): string {
   const on = (uid: string) => topOf(findSlot(me, uid)!).name;
   switch (a.type) {
     case 'draw': return 'My turn! First I draw a card, like every turn.';
-    case 'playBasic': return me.active ? `I put ${held(s, a.uid).name} on my Bench. ${me.bench.length ? 'More friends means more choices.' : 'Now I have a backup if my Active is knocked out.'}` : `I pick ${held(s, a.uid).name} to be my Active. It will fight first.`;
+    case 'playBasic': return me.active ? `I put ${[me.active, ...me.bench].some((x) => topOf(x!).name === held(s, a.uid).name) ? 'another ' : ''}${held(s, a.uid).name} on my Bench. ${me.bench.length ? 'More friends means more choices.' : 'Now I have a backup if my Active is knocked out.'}` : `I pick ${held(s, a.uid).name} to be my Active. It will fight first.`;
     case 'setupDone': return 'My team is ready!';
     case 'attach': {
       const x = findSlot(me, a.to)!;

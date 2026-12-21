@@ -58,10 +58,14 @@ export async function carry(uid: string, to: string, ms: number, show: boolean):
   const mid = move(innerWidth / 2, innerHeight / 2, 2.2);
   const frames = show ? [{ transform: 'none' }, { transform: mid, offset: 0.3 }, { transform: mid, offset: 0.72 }, { transform: end }]
     : [{ transform: 'none' }, { transform: 'translateY(0) scale(1.25)', offset: 0.18 }, { transform: end }];
-  await copy.animate(frames, { duration: ms, easing: 'ease-in-out', fill: 'forwards' }).finished.catch(() => {});
+  const arrived = await copy.animate(frames, { duration: ms, easing: 'ease-in-out', fill: 'forwards' }).finished.then(() => true, () => false);
+  if (!arrived) { copy.remove(); el.style.visibility = ''; return; }
   landed.add(uid);
   setTimeout(() => { copy.remove(); el.style.visibility = ''; }, 60); // after the table has caught up
 }
+
+/** Put down whatever is being carried, right away. */
+export const stopCarrying = () => document.querySelectorAll('.carried').forEach((el) => el.getAnimations().forEach((a) => a.cancel()));
 
 /** Cards glide from where they were to where they are now, whichever part of the table that is. */
 export class Flights {
