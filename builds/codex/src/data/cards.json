@@ -1,0 +1,514 @@
+[
+  {
+    "id": "ws-1",
+    "localId": "1",
+    "name": "Kindle",
+    "types": [
+      "Fire"
+    ],
+    "category": "Pokemon",
+    "stage": "Basic",
+    "retreat": 1,
+    "hp": 70,
+    "attacks": [
+      {
+        "name": "Pounce",
+        "cost": [
+          "Fire"
+        ],
+        "damage": 20
+      },
+      {
+        "name": "Spark Dash",
+        "cost": [
+          "Fire",
+          "Fire"
+        ],
+        "damage": 40,
+        "poison": false
+      }
+    ]
+  },
+  {
+    "id": "ws-2",
+    "localId": "2",
+    "name": "Pipray",
+    "types": [
+      "Fire"
+    ],
+    "category": "Pokemon",
+    "stage": "Basic",
+    "retreat": 1,
+    "hp": 60,
+    "attacks": [
+      {
+        "name": "Swift",
+        "cost": [
+          "Fire"
+        ],
+        "damage": 20
+      },
+      {
+        "name": "Dawn Dive",
+        "cost": [
+          "Fire",
+          "Fire"
+        ],
+        "damage": 50,
+        "poison": false
+      }
+    ]
+  },
+  {
+    "id": "ws-3",
+    "localId": "3",
+    "name": "Cinderoo",
+    "types": [
+      "Fire"
+    ],
+    "category": "Pokemon",
+    "stage": "Basic",
+    "retreat": 1,
+    "hp": 80,
+    "attacks": [
+      {
+        "name": "Bump",
+        "cost": [
+          "Fire"
+        ],
+        "damage": 20
+      },
+      {
+        "name": "Coal Roll",
+        "cost": [
+          "Fire",
+          "Fire"
+        ],
+        "damage": 30,
+        "poison": false
+      }
+    ]
+  },
+  {
+    "id": "ws-4",
+    "localId": "4",
+    "name": "Luma",
+    "types": [
+      "Fire"
+    ],
+    "category": "Pokemon",
+    "stage": "Basic",
+    "retreat": 1,
+    "hp": 70,
+    "attacks": [
+      {
+        "name": "Spin",
+        "cost": [
+          "Fire"
+        ],
+        "damage": 20
+      },
+      {
+        "name": "Star Skip",
+        "cost": [
+          "Fire",
+          "Fire"
+        ],
+        "damage": 20,
+        "poison": true
+      }
+    ]
+  },
+  {
+    "id": "ws-5",
+    "localId": "5",
+    "name": "Solmane",
+    "types": [
+      "Fire"
+    ],
+    "category": "Pokemon",
+    "stage": "Stage1",
+    "evolveFrom": "Kindle",
+    "retreat": 1,
+    "hp": 100,
+    "attacks": [
+      {
+        "name": "Pounce",
+        "cost": [
+          "Fire"
+        ],
+        "damage": 30
+      },
+      {
+        "name": "Solar Roar",
+        "cost": [
+          "Fire",
+          "Fire"
+        ],
+        "damage": 50,
+        "poison": false
+      }
+    ]
+  },
+  {
+    "id": "ws-6",
+    "localId": "6",
+    "name": "Flarewing",
+    "types": [
+      "Fire"
+    ],
+    "category": "Pokemon",
+    "stage": "Stage1",
+    "evolveFrom": "Pipray",
+    "retreat": 1,
+    "hp": 90,
+    "attacks": [
+      {
+        "name": "Swift",
+        "cost": [
+          "Fire"
+        ],
+        "damage": 30
+      },
+      {
+        "name": "Sunburst",
+        "cost": [
+          "Fire",
+          "Fire"
+        ],
+        "damage": 60,
+        "poison": false
+      }
+    ]
+  },
+  {
+    "id": "ws-7",
+    "localId": "7",
+    "name": "Magmahorn",
+    "types": [
+      "Fire"
+    ],
+    "category": "Pokemon",
+    "stage": "Stage1",
+    "evolveFrom": "Cinderoo",
+    "retreat": 1,
+    "hp": 110,
+    "attacks": [
+      {
+        "name": "Bump",
+        "cost": [
+          "Fire"
+        ],
+        "damage": 30
+      },
+      {
+        "name": "Crater Crash",
+        "cost": [
+          "Fire",
+          "Fire"
+        ],
+        "damage": 40,
+        "poison": false
+      }
+    ]
+  },
+  {
+    "id": "ws-8",
+    "localId": "8",
+    "name": "Novelle",
+    "types": [
+      "Fire"
+    ],
+    "category": "Pokemon",
+    "stage": "Stage1",
+    "evolveFrom": "Luma",
+    "retreat": 1,
+    "hp": 100,
+    "attacks": [
+      {
+        "name": "Spin",
+        "cost": [
+          "Fire"
+        ],
+        "damage": 30
+      },
+      {
+        "name": "Meteor Hop",
+        "cost": [
+          "Fire",
+          "Fire"
+        ],
+        "damage": 30,
+        "poison": true
+      }
+    ]
+  },
+  {
+    "id": "ws-9",
+    "localId": "9",
+    "name": "Ripple",
+    "types": [
+      "Water"
+    ],
+    "category": "Pokemon",
+    "stage": "Basic",
+    "retreat": 1,
+    "hp": 70,
+    "attacks": [
+      {
+        "name": "Pounce",
+        "cost": [
+          "Water"
+        ],
+        "damage": 20
+      },
+      {
+        "name": "Surf Slide",
+        "cost": [
+          "Water",
+          "Water"
+        ],
+        "damage": 40,
+        "poison": false
+      }
+    ]
+  },
+  {
+    "id": "ws-10",
+    "localId": "10",
+    "name": "Reeflet",
+    "types": [
+      "Water"
+    ],
+    "category": "Pokemon",
+    "stage": "Basic",
+    "retreat": 1,
+    "hp": 60,
+    "attacks": [
+      {
+        "name": "Swift",
+        "cost": [
+          "Water"
+        ],
+        "damage": 20
+      },
+      {
+        "name": "Reef Rush",
+        "cost": [
+          "Water",
+          "Water"
+        ],
+        "damage": 50,
+        "poison": false
+      }
+    ]
+  },
+  {
+    "id": "ws-11",
+    "localId": "11",
+    "name": "Pluno",
+    "types": [
+      "Water"
+    ],
+    "category": "Pokemon",
+    "stage": "Basic",
+    "retreat": 1,
+    "hp": 80,
+    "attacks": [
+      {
+        "name": "Bump",
+        "cost": [
+          "Water"
+        ],
+        "damage": 20
+      },
+      {
+        "name": "Deep Leap",
+        "cost": [
+          "Water",
+          "Water"
+        ],
+        "damage": 30,
+        "poison": false
+      }
+    ]
+  },
+  {
+    "id": "ws-12",
+    "localId": "12",
+    "name": "Bloop",
+    "types": [
+      "Water"
+    ],
+    "category": "Pokemon",
+    "stage": "Basic",
+    "retreat": 1,
+    "hp": 70,
+    "attacks": [
+      {
+        "name": "Spin",
+        "cost": [
+          "Water"
+        ],
+        "damage": 20
+      },
+      {
+        "name": "Bubble Pop",
+        "cost": [
+          "Water",
+          "Water"
+        ],
+        "damage": 20,
+        "poison": true
+      }
+    ]
+  },
+  {
+    "id": "ws-13",
+    "localId": "13",
+    "name": "Tidalfur",
+    "types": [
+      "Water"
+    ],
+    "category": "Pokemon",
+    "stage": "Stage1",
+    "evolveFrom": "Ripple",
+    "retreat": 1,
+    "hp": 100,
+    "attacks": [
+      {
+        "name": "Pounce",
+        "cost": [
+          "Water"
+        ],
+        "damage": 30
+      },
+      {
+        "name": "Tidal Rush",
+        "cost": [
+          "Water",
+          "Water"
+        ],
+        "damage": 50,
+        "poison": false
+      }
+    ]
+  },
+  {
+    "id": "ws-14",
+    "localId": "14",
+    "name": "Atoll",
+    "types": [
+      "Water"
+    ],
+    "category": "Pokemon",
+    "stage": "Stage1",
+    "evolveFrom": "Reeflet",
+    "retreat": 1,
+    "hp": 90,
+    "attacks": [
+      {
+        "name": "Swift",
+        "cost": [
+          "Water"
+        ],
+        "damage": 30
+      },
+      {
+        "name": "Island Spin",
+        "cost": [
+          "Water",
+          "Water"
+        ],
+        "damage": 60,
+        "poison": false
+      }
+    ]
+  },
+  {
+    "id": "ws-15",
+    "localId": "15",
+    "name": "Orcadia",
+    "types": [
+      "Water"
+    ],
+    "category": "Pokemon",
+    "stage": "Stage1",
+    "evolveFrom": "Pluno",
+    "retreat": 1,
+    "hp": 110,
+    "attacks": [
+      {
+        "name": "Bump",
+        "cost": [
+          "Water"
+        ],
+        "damage": 30
+      },
+      {
+        "name": "Whale Song",
+        "cost": [
+          "Water",
+          "Water"
+        ],
+        "damage": 40,
+        "poison": false
+      }
+    ]
+  },
+  {
+    "id": "ws-16",
+    "localId": "16",
+    "name": "Crownfin",
+    "types": [
+      "Water"
+    ],
+    "category": "Pokemon",
+    "stage": "Stage1",
+    "evolveFrom": "Bloop",
+    "retreat": 1,
+    "hp": 100,
+    "attacks": [
+      {
+        "name": "Spin",
+        "cost": [
+          "Water"
+        ],
+        "damage": 30
+      },
+      {
+        "name": "Royal Splash",
+        "cost": [
+          "Water",
+          "Water"
+        ],
+        "damage": 30,
+        "poison": true
+      }
+    ]
+  },
+  {
+    "id": "ws-17",
+    "localId": "17",
+    "name": "Sun Energy",
+    "types": [
+      "Fire"
+    ],
+    "category": "Energy",
+    "energyType": "Normal",
+    "hp": 0,
+    "attacks": []
+  },
+  {
+    "id": "ws-18",
+    "localId": "18",
+    "name": "Sea Energy",
+    "types": [
+      "Water"
+    ],
+    "category": "Energy",
+    "energyType": "Normal",
+    "hp": 0,
+    "attacks": []
+  }
+]
