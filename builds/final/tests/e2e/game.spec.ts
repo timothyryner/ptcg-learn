@@ -460,6 +460,41 @@ test('Read aloud says the tips and the computer\'s words, and the Menu switch tu
   await page.waitForTimeout(600);
   expect((await said()).length).toBe(before);
 });
+test('Ask sends the question and the table, reads the answer, and keeps the computer waiting', async ({ page }) => {
+  const sent: { code: string; body: { question: string; board: string } }[] = [];
+  await page.addInitScript(() => { (window as unknown as { PTCG_ASK_URL: string }).PTCG_ASK_URL = 'https://ask.test/ptcg-ask'; });
+  await page.route('https://ask.test/**', async (route) => {
+    const r = route.request();
+    const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
+    if (r.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+    const code = r.headers()['x-family-code'];
+    sent.push({ code, body: r.postDataJSON() });
+    return code === 'kite' ? route.fulfill({ headers, json: { answer: 'Drag the Energy onto Joltoad.' } }) : route.fulfill({ status: 401, headers, json: { error: 'code' } });
+  });
+  await open(page, botTurn(), '?speed=0.3', true, true);
+  const says = page.locator(`${foe} [data-plan]`);
+  await page.click('[data-act=ask]');
+  const at = await says.getAttribute('data-at');
+  await page.fill('[data-ask=code]', 'wrong'); await page.click('[data-act=ask-code]');
+  await page.click('[data-ask=quick] >> nth=0');
+  await expect(page.locator('.askbox')).toContainText('did not work');
+  await page.fill('[data-ask=code]', 'kite'); await page.click('[data-act=ask-code]');
+  await page.fill('[data-ask=text]', 'What is Energy for?'); await page.click('[data-act=ask-send]');
+  await expect(page.locator('.askbox .answer')).toHaveText('Drag the Energy onto Joltoad.');
+  expect(sent[sent.length - 1].body.question).toBe('What is Energy for?');
+  expect(sent[sent.length - 1].body.board).toContain('YOUR SIDE');
+  await page.waitForTimeout(2500);
+  expect(await says.getAttribute('data-at')).toBe(at);
+  await page.click('[data-act=ask-close]');
+  await expect(says).not.toHaveAttribute('data-at', at!);
+  // This test is the one place the game may use the network, and only for the helper.
+  expect(errors.get(page)!.filter((e) => e !== 'network call: https://ask.test/ptcg-ask' && !e.includes('status of 401'))).toEqual([]);
+  errors.get(page)!.length = 0;
+});
+test('with no helper set up, there is no Ask button', async ({ page }) => {
+  await open(page, table({}, {}), '?speed=0');
+  await expect(page.locator('[data-act=ask]')).toHaveCount(0);
+});
 test('the screen lock is asked for again after a refusal or a loss, and dropped at Home', async ({ page }) => {
   await page.addInitScript(() => {
     const w = window as unknown as { asked: number; held: EventTarget | null; refuse: boolean };

@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { turnSteps } from '../learn/guide';
 import { actorOf } from '../rules/engine';
+import { Ask, askUrl } from './Ask';
 import { installDrag } from './drag';
 import { Flights } from './fx';
 import { Half } from './Half';
@@ -24,6 +25,7 @@ export function Game() {
       <Half s={s} p={1} />
       <div class={`strip ${s.phase === 'over' ? '' : `strip-p${actor}`}`}>
         <button type="button" class="btn small" data-act="menu" onClick={() => { store.menu = true; store.changed(); }}>Menu</button>
+        {!!askUrl() && s.phase !== 'over' && <button type="button" class="btn small" data-act="ask" onClick={() => { store.asking = store.solo ? 0 : actor; store.changed(); }}>Ask</button>}
         <div class={`whose ${turned ? 'turned-text' : ''}`} data-turn={actor}>
           {s.phase === 'over' ? <b>Game over</b> : <>
             <b>{s.phase === 'setup' ? `${s.players[actor].name}: get ready` : `${s.players[actor].name}'s turn`}</b>
@@ -41,6 +43,7 @@ export function Game() {
       </div>}
       {store.banner && <div class="banner" role="status">{!store.solo && <b class="turned-text">{store.banner}</b>}<b>{store.banner}</b></div>}
       {store.menu && <Menu />}
+      {store.asking !== null && <Ask p={store.asking} close={() => { store.asking = null; store.changed(); }} />}
     </div>
   );
 }
