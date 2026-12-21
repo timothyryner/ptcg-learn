@@ -513,6 +513,19 @@ test('the most natural voice reads by default, joke voices are hidden, and the M
   await page.selectOption('[data-act=voice-name]', '');
   expect(await last()).toBe('Evan (Enhanced)');
 });
+test('the waiting player\'s buttons are greyed out and off', async ({ page }) => {
+  await open(page, table({ hand: ['Grass Energy'] }, {}), '?speed=0');
+  for (const b of await page.locator(`${foe} .attack, ${foe} .retreat`).all()) {
+    await expect(b).toBeDisabled();
+    await expect(b).toHaveCSS('filter', 'grayscale(1)');
+  }
+  await expect(page.locator(`${me} .retreat`)).toBeEnabled();
+  await expect(page.locator(`${me} .retreat`)).toHaveCSS('filter', 'none');
+  await page.click(`${me} [data-act=end]`);
+  if (await page.locator('[data-act=anyway]').count()) await page.click('[data-act=anyway]');
+  await expect(page.locator(`${me} .retreat`)).toBeDisabled();
+  await expect(page.locator(`${foe} .retreat`)).toBeEnabled();
+});
 test('the screen lock is asked for again after a refusal or a loss, and dropped at Home', async ({ page }) => {
   await page.addInitScript(() => {
     const w = window as unknown as { asked: number; held: EventTarget | null; refuse: boolean };
