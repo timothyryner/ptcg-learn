@@ -126,12 +126,11 @@ export function hasCondition(mon: PokemonInPlay, condition: PokemonInPlay['condi
 }
 
 export function addCondition(mon: PokemonInPlay, condition: PokemonInPlay['conditions'][number]): void {
-  if (condition === 'Confused') {
-    if (!mon.conditions.includes('Confused')) mon.conditions.push('Confused');
-    return;
+  const exclusive = condition === 'Asleep' || condition === 'Paralyzed' || condition === 'Confused';
+  if (exclusive) {
+    mon.conditions = mon.conditions.filter((c) => c !== 'Asleep' && c !== 'Paralyzed' && c !== 'Confused');
   }
-  mon.conditions = mon.conditions.filter((c) => c === 'Confused');
-  mon.conditions.push(condition);
+  if (!mon.conditions.includes(condition)) mon.conditions.push(condition);
 }
 
 export function actingPlayer(state: GameState, action: Action): PlayerId {

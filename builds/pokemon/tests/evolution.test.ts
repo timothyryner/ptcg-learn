@@ -13,6 +13,22 @@ describe('evolution', () => {
     if (!verdict.ok) expect(verdict.reason.toLowerCase()).toMatch(/evolve|turn/);
   });
 
+  it('blocks the second player from evolving on their first turn', () => {
+    let state = autoSetup(6);
+    state = must(state, { type: 'END_TURN' });
+    expect(state.turn).toBe(2);
+    const pid = state.currentPlayer;
+    const active = state.players[pid].active!;
+    const evo = state.players[pid].hand.find((c) => {
+      const def = getCard(c.defId);
+      return def.stage === 'Stage1' && def.evolveFrom === getCard(active.stack[0].defId).name;
+    });
+    if (!evo) return;
+    const verdict = validateAction(state, { type: 'EVOLVE', instanceId: evo.instanceId, target: { zone: 'active' } });
+    expect(verdict.ok).toBe(false);
+    if (!verdict.ok) expect(verdict.reason.toLowerCase()).toMatch(/first turn/);
+  });
+
   it('clears special conditions and keeps damage and energy', () => {
     let state = autoSetup(29);
     // Advance until someone can evolve or the game ends.

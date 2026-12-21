@@ -18,6 +18,10 @@ body,
   min-height: 44px;
 }
 
+section[data-player] {
+  overflow-x: hidden;
+}
+
 .card-lift {
   transform: translateY(-8px) scale(1.04);
   z-index: 40;

@@ -236,7 +236,7 @@ function checkupOne(state: GameState, pid: PlayerId, action: Action): void {
       tip(state, pid, action, 'allowed', 'checkup', `${name} is still Asleep.`);
     }
   }
-  if (hasCondition(mon, 'Paralyzed')) {
+  if (hasCondition(mon, 'Paralyzed') && pid === state.currentPlayer) {
     mon.conditions = mon.conditions.filter((c) => c !== 'Paralyzed');
     tip(state, pid, action, 'allowed', 'checkup', `${name} recovered from Paralysis.`);
   }
@@ -302,6 +302,10 @@ function maybeBeginMatch(state: GameState, action: Action): void {
 
 function isFirstTurnOfGame(state: GameState): boolean {
   return state.turn === 1;
+}
+
+function isPlayersFirstTurn(state: GameState): boolean {
+  return state.turn <= 2;
 }
 
 export function createGame(options: { seed: number; decks: [string[], string[]] }): GameState {
@@ -419,7 +423,7 @@ export function validateAction(state: GameState, action: Action): Validation {
       return ok();
     }
     case 'EVOLVE': {
-      if (isFirstTurnOfGame(state)) return fail('You cannot evolve on the first turn.');
+      if (isPlayersFirstTurn(state)) return fail('You cannot evolve on your first turn.');
       const card = findInHand(player, action.instanceId);
       if (!card) return fail('That card is not in your hand.');
       const evo = getCard(card.defId);

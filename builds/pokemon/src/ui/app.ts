@@ -100,7 +100,7 @@ function cardHtml(card: CardInstance, opts: { interactive: boolean; selected: bo
 
 function monHtml(mon: PokemonInPlay | null, pid: PlayerId, target: BenchTarget, highlight: boolean): string {
   if (!mon) {
-    return `<div class="flex h-24 w-24 items-center justify-center rounded-xl border border-dashed border-slate-500 text-xs text-slate-400" data-drop-player="${pid}" data-drop-zone="${target.zone}" data-drop-index="${target.zone === 'bench' ? target.index : ''}">Empty</div>`;
+    return `<div class="flex h-16 w-16 items-center justify-center rounded-xl border border-dashed border-slate-500 text-xs text-slate-400" data-drop-player="${pid}" data-drop-zone="${target.zone}" data-drop-index="${target.zone === 'bench' ? target.index : ''}">Empty</div>`;
   }
   const def = monDef(mon);
   const top = mon.stack[mon.stack.length - 1];
@@ -131,7 +131,7 @@ function playerPanel(pid: PlayerId): string {
   const rotate = pid === 1 ? 'rotate-180' : '';
   const legal = legalSet(ui.game);
   const canConfirm = legal.some((a) => a.type === 'SETUP_CONFIRM' && a.player === pid);
-  return `<section class="${rotate} flex h-[28%] flex-col gap-1 border-slate-700 bg-slate-900/90 px-2 py-1" data-testid="player-panel-${pid}" data-player="${pid}">
+  return `<section class="${rotate} flex h-[34%] min-h-0 flex-col gap-1 overflow-y-auto border-slate-700 bg-slate-900/90 px-2 py-1" data-testid="player-panel-${pid}" data-player="${pid}">
     <div class="flex items-center justify-between">
       <div class="text-lg font-black">Player ${pid + 1}</div>
       <div class="text-xs">Prizes ${p.prizes.length} · Deck ${p.deck.length} · Discard ${p.discard.length}</div>
@@ -147,11 +147,11 @@ function playerPanel(pid: PlayerId): string {
         ${p.bench.length < 5 ? monHtml(null, pid, { zone: 'bench', index: p.bench.length }, false) : ''}
       </div>
     </div>
-    <div class="flex gap-2">
-      ${zoneRow(p.prizes, pid, false, 'Prize cards')}
-      ${zoneRow(p.discard, pid, false, 'Discard')}
-      ${zoneRow(p.deck, pid, ui.game.phase === 'search' && interactive, 'Deck')}
-    </div>
+    ${
+      ui.game.phase === 'search' && interactive
+        ? zoneRow(p.deck, pid, true, 'Deck search')
+        : ''
+    }
     ${
       ui.game.phase === 'setup' && canConfirm
         ? `<button class="touch-target rounded-lg bg-emerald-600 px-3 py-2 text-sm font-bold" data-action="setup-confirm" data-player="${pid}">Ready!</button>`
@@ -164,6 +164,12 @@ function playerPanel(pid: PlayerId): string {
               .map(
                 (atk, i) =>
                   `<button class="touch-target rounded-lg bg-rose-600 px-3 py-2 text-sm font-bold" data-action="attack" data-index="${i}">${atk.name}</button>`,
+              )
+              .join('')}
+            ${p.bench
+              .map(
+                (_, i) =>
+                  `<button class="touch-target rounded-lg bg-sky-700 px-3 py-2 text-sm font-bold" data-action="retreat" data-index="${i}">Retreat ${i + 1}</button>`,
               )
               .join('')}
             <button class="touch-target rounded-lg bg-slate-600 px-3 py-2 text-sm font-bold" data-action="end-turn">End turn</button>
@@ -191,7 +197,7 @@ function arenaHtml(): string {
       : g.phase === 'game-over'
         ? `Player ${(g.winner ?? 0) + 1} wins! ${g.winReason ?? ''}`
         : `Player ${g.currentPlayer + 1}'s turn · Turn ${g.turn}`;
-  return `<section class="flex h-[44%] flex-col items-center justify-center gap-2 bg-gradient-to-b from-emerald-950 to-slate-900 px-2" data-testid="arena">
+  return `<section class="flex h-[32%] flex-col items-center justify-center gap-2 bg-gradient-to-b from-emerald-950 to-slate-900 px-2" data-testid="arena">
     <div class="text-center text-xl font-black" data-testid="turn-indicator">${turnText}</div>
     <div class="flex items-end gap-6">
       <div class="rotate-180">${monHtml(g.players[1].active, 1, { zone: 'active' }, false)}</div>
@@ -204,6 +210,19 @@ function arenaHtml(): string {
     </div>
     <div id="rule-tip" data-testid="rule-tip" class="hidden max-w-xl rounded-xl bg-amber-200 px-4 py-2 text-center text-base font-bold text-slate-900"></div>
     <button class="touch-target rounded-lg bg-amber-500 px-3 py-2 text-sm font-bold text-slate-900" data-action="replay-tip" data-testid="replay-tip">Replay last tip</button>
+    ${
+      g.phase === 'setup'
+        ? `<div class="flex gap-2">
+            ${([0, 1] as PlayerId[])
+              .filter((pid) => getLegalActions(g).some((a) => a.type === 'SETUP_CONFIRM' && a.player === pid))
+              .map(
+                (pid) =>
+                  `<button class="touch-target rounded-lg bg-emerald-600 px-4 py-2 text-sm font-bold" data-action="setup-confirm" data-player="${pid}">Player ${pid + 1} Ready!</button>`,
+              )
+              .join('')}
+          </div>`
+        : ''
+    }
   </section>`;
 }
 
@@ -279,6 +298,11 @@ function tryPlaySelected(instanceId: string, drop?: { pid: PlayerId; target: Ben
     return;
   }
 
+  if (drop && drop.pid !== found.pid) {
+    dispatch({ type: 'PLAY_BASIC', instanceId: 'not-your-side' });
+    return;
+  }
+
   if (def.category === 'Energy' && drop) {
     dispatch({ type: 'ATTACH_ENERGY', instanceId, target: drop.target });
     return;
@@ -310,18 +334,14 @@ function bind(): void {
     const id = el.dataset.instance!;
     const interactive = el.dataset.interactive === '1';
     el.addEventListener('click', (ev) => {
-      ev.stopPropagation();
       if (!interactive) {
-        const found = findCardOwner(id);
-        if (found) {
-          const probe: Action =
-            ui.game.phase === 'search'
-              ? { type: 'SEARCH_SELECT', instanceId: id }
-              : { type: 'PLAY_BASIC', instanceId: id };
-          dispatch(probe);
+        if (ui.game.phase === 'search') {
+          ev.stopPropagation();
+          dispatch({ type: 'SEARCH_SELECT', instanceId: id });
         }
         return;
       }
+      ev.stopPropagation();
       if (ui.selected === id) tryPlaySelected(id);
       else {
         ui.selected = id;
@@ -372,6 +392,7 @@ function bind(): void {
       const action = el.dataset.action;
       if (action === 'setup-confirm') dispatch({ type: 'SETUP_CONFIRM', player: Number(el.dataset.player) as PlayerId });
       if (action === 'attack') dispatch({ type: 'ATTACK', attackIndex: Number(el.dataset.index) });
+      if (action === 'retreat') dispatch({ type: 'RETREAT', benchIndex: Number(el.dataset.index) });
       if (action === 'end-turn') dispatch({ type: 'END_TURN' });
       if (action === 'search-skip') dispatch({ type: 'SEARCH_SKIP' });
       if (action === 'replay-tip') showTip();

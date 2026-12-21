@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { autoSetup, must } from './helpers';
-import { applyAction } from '../src/rules/engine';
+import { applyAction, validateAction } from '../src/rules/engine';
 
 describe('special conditions', () => {
   it('resolves Poison before Burn before Asleep before Paralyzed at checkup', () => {
@@ -21,6 +21,19 @@ describe('special conditions', () => {
     }
     expect(order.slice(0, 4)).toEqual(['Poisoned', 'Burned', 'Asleep', 'Paralyzed']);
     expect(state.players[pid].active?.damage ?? 99).toBeGreaterThanOrEqual(10);
+  });
+
+  it('keeps Paralysis through the defender next turn', () => {
+    let state = autoSetup(31);
+    const attacker = state.currentPlayer;
+    const defender = attacker === 0 ? 1 : 0;
+    state.players[defender].active!.conditions = ['Paralyzed'];
+    state = must(state, { type: 'END_TURN' });
+    expect(state.currentPlayer).toBe(defender);
+    expect(state.players[defender].active?.conditions).toContain('Paralyzed');
+    const attack = validateAction(state, { type: 'ATTACK', attackIndex: 0 });
+    expect(attack.ok).toBe(false);
+    if (!attack.ok) expect(attack.reason.toLowerCase()).toMatch(/paralyz/);
   });
 
   it('does not tick Confusion during checkup', () => {
