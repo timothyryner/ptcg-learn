@@ -34,6 +34,8 @@ class Store {
   screen: 'home' | 'game' = 'home';
   howTo = false;
   menu = false;
+  /** Who has the question helper open. */
+  asking: PlayerId | null = null;
   /** What the engine says. Always ahead of, or equal to, what is on screen. */
   match: GameState | null = null;
   /** What is on screen. */
@@ -134,6 +136,7 @@ class Store {
     Object.assign(this, { screen: 'game', match: state, view: state, solo, busy: false, coin: null, banner: null, menu: false, howTo: false,
       tips: [null, null], lastTip: [null, null], sheets: [null, null], glow: [], drag: null, undoStack: [], ask: null, moves: null, tape: [], at: 0, paused: false });
     this.mover = 0;
+    this.asking = null;
     this.order = [[], []];
     clearTimeout(this.botTimer);
     stopCarrying();
@@ -351,7 +354,7 @@ class Store {
     const time = (this.settings.guide ? Math.max(5200, 2200 + text.length * 96) : 1800 + text.length * 32) * SPEED;
     const go = () => {
       // Reading a card or the menu holds the computer up.
-      if (this.sheets[0] || this.menu || this.howTo) this.botTimer = window.setTimeout(go, 300);
+      if (this.sheets[0] || this.menu || this.howTo || this.asking !== null) this.botTimer = window.setTimeout(go, 300);
       else this.step();
     };
     this.botTimer = window.setTimeout(go, time);
