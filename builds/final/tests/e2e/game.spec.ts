@@ -16,9 +16,9 @@ test.beforeEach(({ page }) => {
 });
 test.afterEach(({ page }) => expect(errors.get(page)).toEqual([]));
 
-async function open(page: Page, match: GameState, query = '?speed=0', solo = false) {
+async function open(page: Page, match: GameState, query = '?speed=0', solo = false, guide = false) {
   // Only the first load gets the save, so reloads test the game's own saving.
-  await page.addInitScript((v) => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('ptcg-learn/final/match/v1', v); } }, saveText(match, solo));
+  await page.addInitScript((v) => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('ptcg-learn/final/match/v1', v.match); localStorage.setItem('ptcg-learn/final/settings/v1', JSON.stringify({ guide: v.guide })); } }, { match: saveText(match, solo), guide });
   await page.goto(FILE + query);
   await page.click('[data-act=resume-game]');
   await expect(page.locator('.board')).toBeVisible();
@@ -186,7 +186,7 @@ test('a damaged save is ignored and the game still opens', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('ptcg-learn/final/match/v1', '{"match":{"version":1,"players":[{}]}}'));
   await page.goto(FILE);
   await expect(page.locator('[data-act=resume-game]')).toHaveCount(0);
-  await expect(page.locator('[data-act=play]')).toContainText('Play now');
+  await expect(page.locator('[data-act=play]')).toContainText('2 Players');
 });
 
 /** Finish a match by tapping only what the screen offers. */
@@ -196,8 +196,9 @@ async function playByTapping(page: Page, seats: string) {
     const nap = (ms: number) => new Promise((r) => setTimeout(r, ms));
     for (let taps = 0; taps < 4000; taps++) {
       await nap(0);
+      for (const b of document.querySelectorAll<HTMLElement>('.bubble')) if (b.offsetHeight > b.parentElement!.offsetHeight + 1) throw new Error(`does not fit: ${b.textContent}`);
       if (document.querySelector('.win')) return taps;
-      const next = q('[data-pick]') ?? q('.prize.glow') ?? q('.slot-bench.glow') ?? q('.deck.glow') ?? q('.detail-moves [data-move]:not([data-move=retreat])') ?? q('[data-act=close]')
+      const next = q('[data-act=anyway]') ?? q('[data-pick]') ?? q('.prize.glow') ?? q('.slot-bench.glow') ?? q('.deck.glow') ?? q('.detail-moves [data-move]:not([data-move=retreat])') ?? q('[data-act=close]')
         ?? q('.hand-card[data-playable]') ?? q('.attack.ready') ?? q('.btn.end');
       next?.click();
       if (!next) await nap(5);
@@ -264,12 +265,127 @@ test('at normal speed, animations never leave the game stuck', async ({ page }) 
   await expect(page.locator(`${foe} [data-playable]`)).not.toHaveCount(0);
 });
 
+test('home: 1 Player and 2 Players come first, everything else is one tap away', async ({ page }) => {
+  await page.goto(FILE);
+  await expect(page.locator('.home .btn')).toHaveCount(4);
+  await expect(page.locator('.home .btn').nth(0)).toContainText('1 Player');
+  await expect(page.locator('.home .btn').nth(1)).toContainText('2 Players');
+  await expect(page.locator('[data-act=guide]')).toBeChecked();
+  await page.click('[data-act=setup]');
+  await expect(page.locator('text=Full game')).toBeVisible();
+  await expect(page.locator('.deck-pick').first()).toBeVisible();
+});
+const busyHand = () => table({ hand: ['Grass Energy', 'Budbun', 'Helpful Teacher', 'Hedgehare'] }, { hand: ['Fire Energy', 'Puddlepup'] });
+test('walkthrough: names the next move, lights it up, and lists every option with a reason', async ({ page }) => {
+  await open(page, busyHand(), '?speed=0', false, true);
+  await expect(page.locator(`${me} .bubble`)).not.toContainText('End turn');
+  await expect(page.locator(`${me} .hand-card.next`)).toHaveCount(1);
+  await page.click(`${me} [data-act=moves]`);
+  const list = page.locator('[data-sheet=moves]');
+  for (const kind of ['bench', 'evolve', 'trainer', 'energy', 'attack', 'retreat', 'end']) await expect(list.locator(`[data-choice=${kind}]`).first()).toBeVisible();
+  await expect(list.locator('[data-rating=best]')).toHaveCount(1);
+  await expect(list.locator('[data-choice=attack]')).toContainText('Lightning Energy');
+  await list.locator('[data-choice=energy]').click();
+  await expect(list).toHaveCount(0);
+  await expect(page.locator(`${me} [data-card="Grass Energy"].glow`)).toHaveCount(1);
+  await expect(page.locator(`${me} [data-tip=hint]`)).toContainText('Drag Grass Energy onto');
+});
+test('walkthrough: ending early asks first, facing whoever is playing, and either answer works', async ({ page }) => {
+  await open(page, busyHand(), '?speed=0', false, true);
+  for (const [side, name] of [[me, "Player 1's"], [foe, "Player 2's"]]) {
+    if (side === foe) await page.click(`${foe} .deck`);
+    await page.click(`${side} [data-act=end]`);
+    await expect(page.locator(`${side} [data-sheet=ask] li`)).not.toHaveCount(0);
+    await page.click(`${side} [data-act=go-back]`);
+    await expect(page.locator('[data-sheet=ask]')).toHaveCount(0);
+    await expect(page.locator('.whose')).toContainText(name);
+    await page.click(`${side} [data-act=end]`);
+    await page.click(`${side} [data-act=anyway]`);
+    await expect(page.locator('.whose')).not.toContainText(name);
+  }
+});
+test('walkthrough: attacking too early asks too, because it also ends the turn', async ({ page }) => {
+  await open(page, table({ active: { name: 'Joltoad', energy: ['Lightning'] }, hand: ['Budbun'] }, { bench: [{ name: 'Puddlepup' }] }), '?speed=0', false, true);
+  await page.click(`${me} [data-attack="0"]`);
+  await expect(page.locator(`${me} [data-sheet=ask]`)).toContainText('Put Budbun on your Bench');
+  await page.click(`${me} [data-act=go-back]`);
+  await drag(page, `${me} [data-card=Budbun]`, `${me} .row-bench .empty`);
+  await page.click(`${me} [data-attack="0"]`);
+  await expect(page.locator('.whose')).toContainText("Player 2's turn");
+});
+test('walkthrough can be switched off mid-game, and stays off', async ({ page }) => {
+  await open(page, busyHand(), '?speed=0', false, true);
+  await page.click('[data-act=menu]'); await page.click('[data-act=guide]'); await page.click('[data-act=resume]');
+  await expect(page.locator('.next')).toHaveCount(0);
+  await page.click(`${me} [data-act=end]`);
+  await expect(page.locator('.whose')).toContainText("Player 2's turn");
+  await page.reload();
+  await expect(page.locator('[data-act=guide]')).not.toBeChecked();
+});
+test('the turn list ticks off draw, play, Energy, attack', async ({ page }) => {
+  await open(page, table({ bench: [{ name: 'Budbun' }, { name: 'Mosshell' }, { name: 'Dizzymoth' }], hand: ['Lightning Energy', 'Cloudlamb'] }, {}, { phase: 'draw' }));
+  const step = (id: string, state: string) => expect(page.locator(`[data-step=${id}]`)).toHaveAttribute('data-state', state);
+  await step('draw', 'now'); await step('attack', 'later');
+  await page.click(`${me} .deck`);
+  await step('draw', 'done'); await step('play', 'now');
+  await drag(page, `${me} [data-card=Cloudlamb]`, `${me} .row-bench .empty`);
+  await drag(page, `${me} [data-card="Lightning Energy"]`, `${me} .slot-active`);
+  await step('energy', 'done');
+});
+test('1 Player: the computer says what and why, carries its card over, and waits while you read', async ({ page }) => {
+  await open(page, table({}, { hand: ['Water Energy', 'Puddlepup'] }, { current: 1 }), '?speed=1', true, true);
+  const says = page.locator(`${foe} [data-plan]`);
+  await expect(says).toHaveAttribute('data-plan', 'playBasic');
+  await expect(says).toContainText('backup');
+  await expect(page.locator(`${foe} [data-card=Puddlepup].next`)).toHaveCount(1);
+  // Reading a card pauses it, even past the time it would have moved.
+  await page.click(`${me} .slot-active`);
+  await page.waitForTimeout(5000);
+  await expect(page.locator(`${foe} .slot-bench`)).toHaveCount(0);
+  await expect(page.locator('[data-sheet=card]')).toHaveCount(1);
+  await page.click('[data-act=close]');
+  await expect(page.locator('.carried')).toHaveCount(1);
+  await expect(page.locator(`${foe} .slot-bench`)).toHaveCount(1);
+  await expect(says).toHaveAttribute('data-plan', 'attach');
+  await page.click('[data-act=hurry]');
+  await expect(page.locator('.carried')).toHaveCount(1, { timeout: 1000 });
+  await expect(page.locator(`${foe} .slot-active .pips .pip`)).toHaveCount(1);
+  await expect(page.locator('.carried')).toHaveCount(0);
+});
+test('the screen lock is asked for again after a refusal or a loss, and dropped at Home', async ({ page }) => {
+  await page.addInitScript(() => {
+    const w = window as unknown as { asked: number; held: EventTarget | null; refuse: boolean };
+    w.asked = 0; w.held = null; w.refuse = true;
+    Object.defineProperty(navigator, 'wakeLock', { configurable: true, value: { request: async () => {
+      w.asked++;
+      if (w.refuse) throw new DOMException('no', 'NotAllowedError');
+      const l = Object.assign(new EventTarget(), { release: async () => { w.held = null; l.dispatchEvent(new Event('release')); } });
+      return (w.held = l);
+    } } });
+  });
+  await open(page, busyHand(), '?speed=0', false, true);
+  const held = () => page.evaluate(() => !!(window as unknown as { held: unknown }).held);
+  expect(await held()).toBe(false);
+  await page.evaluate(() => { (window as unknown as { refuse: boolean }).refuse = false; });
+  await page.locator(`${me} .bubble`).click();
+  await expect.poll(held).toBe(true);
+  await page.evaluate(() => (window as unknown as { held: { release(): void } }).held.release()); // the iPad takes it back
+  await page.locator(`${me} .bubble`).click();
+  await expect.poll(held).toBe(true);
+  // The screen goes dark: it is noted, and the Menu can say so.
+  await page.evaluate(() => { Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' }); document.dispatchEvent(new Event('visibilitychange')); Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' }); document.dispatchEvent(new Event('visibilitychange')); });
+  await page.click('[data-act=menu]');
+  await expect(page.locator('[data-screen]')).toContainText(/Keeping the screen on\. Went dark or switched away 1 time, last time \d+ s after a tap \(screen lock on\)/);
+  await page.click('[data-act=home]');
+  await expect.poll(held).toBe(false);
+});
+
 for (const [name, width, height] of [['iPad mini', 744, 1026], ['iPad 9.7', 768, 928], ['iPad Air', 820, 1106], ['iPad Pro 13', 1032, 1300], ['iPad on its side', 1024, 700]] as const)
   test(`everything fits and is big enough to touch: ${name}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     const full = table({ active: { name: 'Briarhart', energy: ['Grass', 'Grass', 'Grass', 'Lightning'] }, bench: [{ name: 'Mosshell' }, { name: 'Joltoad' }, { name: 'Fizzfinch' }, { name: 'Cloudlamb' }, { name: 'Dizzymoth' }],
       hand: ['Grass Energy', 'Grass Energy', 'Snack Berry', 'Snack Berry', 'Friend Finder', 'Growth Album', 'Switcheroo', 'Helpful Teacher', 'Fresh Start', 'Budbun', 'Hedgehare', 'Stormcrest'] }, { bench: [{ name: 'Puddlepup' }], hand: ['Fire Energy'] });
-    await open(page, full);
+    await open(page, full, '?speed=0', false, true);
     const problems = await page.evaluate(() => {
       const out: string[] = [];
       const portrait = innerHeight > innerWidth;

@@ -50,7 +50,7 @@ describe('words', () => {
       let { state: s } = createGame({ seed, decks: [expandDeck(DECKS[seed % 4]), expandDeck(DECKS[(seed >> 2) % 4])], prizes: 3 });
       while (s.phase !== 'over') {
         const p = actorOf(s);
-        for (const q of [0, 1] as const) expect(coachLine(s, q).text.length).toBeGreaterThan(5);
+        for (const q of [0, 1] as const) expect(coachLine(s, q, q === 1).length).toBeGreaterThan(5);
         expect(hint(s).text).toMatch(/^Try this: .+\.$/);
         expect(hint(s).glow.length).toBeGreaterThan(0);
         const r = apply(s, p, smartBot(s, { rng: 1 }));
