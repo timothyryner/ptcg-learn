@@ -8,6 +8,31 @@ A static, offline-first web app (no server, no logins, no accounts) that runs in
 
 Version 0.2 idea (do NOT build yet, just note it): tie in a voice module (Web Speech API) that reads rule tips and instructions aloud so a kid who can't read well can still play. Include a replay control so any spoken instruction can be re-heard on demand.
 
+## Visual design bar
+
+The app must be visually compelling but not overdone. Clean, warm, kid-friendly UI: generous touch targets, clear color coding by energy type, readable type labels, subtle animations on legal drops and attacks, and a board that feels like a game rather than a spreadsheet. Placeholders are fine for v1 card art (colored shapes with names), but layout, spacing, contrast, and motion should feel polished from day one. Agents should treat visual quality as a first-class requirement alongside rules correctness — a game that plays perfectly but looks like a prototype loses the face-off.
+
+## Multi-agent build protocol (READ THIS FIRST)
+
+This repository is the single source of truth for requirements. Multiple coding agents (Claude, Codex, Grok, or others) will each build their own implementation in separate folders or branches:
+
+- `builds/claude/` — Claude's implementation
+- `builds/codex/` — Codex's implementation
+- `builds/grok/` — Grok's implementation
+- Additional agents use `builds/<agent-name>/`
+
+Rules for every agent:
+
+1. **Do not modify this root README.** It is the shared spec. Put agent-specific notes in your own build folder's README.
+2. **Do your own research first** — the RESEARCH mandate below is a starting point, not a substitute. Document your findings in `builds/<agent>/docs/RESEARCH.md` before writing game code.
+3. **Follow the TESTING MANDATE** exactly. Your build is not done until the full test suite passes unattended.
+4. **Stay in your folder.** No cross-contamination between builds. Shared dependencies (if any) live in the root, clearly labeled.
+5. **All builds must be static-exportable** (Vite + TS + Tailwind preferred) so any build can be opened on the iPad via a local IP with zero config.
+
+### Face-off and merge process
+
+At the end, each build is evaluated on: rules correctness (test suite pass rate), visual polish, iPad usability, code clarity, and learning-layer quality (tip clarity, pacing). The winning build (or a composite) becomes the canonical implementation, promoted to the repo root. Features from non-winning builds that are worth keeping get ported deliberately — nothing is thrown away without review. The root README stays the spec regardless of which build wins.
+
 ## Requirements (from the human)
 
 1. **Local-only runtime.** Static site. No backend, no database, no auth, no network calls at runtime. Clone or download, open index.html, it works. Must also be servable over a local network address if both kids ever get separate devices, but v1 is single-iPad.
@@ -32,7 +57,7 @@ Research into real Pokemon TCG digital products (Pokemon TCG Live, the original 
 
 - **Card selection during search/filter actions** broke in PTCGL for years: players unable to select valid cards from a filtered deck view, causing match-outcome-changing bugs that QA could not reproduce because they only appeared on repeat play with accumulated state.
 - **Stuck draw steps**: a card gets half-drawn and the game hangs; players must concede.
-- **Prize card counter drift**: effects that modify prize counts (e.g. "Arc Phone"-class bugs) silently inflate or deflate the prize total.
+- **Prize card counter drift**: effects that modify prize counts silently inflate or deflate the prize total.
 - **Special-condition ordering**: Poison, Burn, Asleep, Paralyzed must resolve in a fixed sequence during Pokemon Checkup; Confusion resolves at attack time, not checkup. Getting this order wrong produces silent rule violations.
 - **Evolution clearing conditions but retaining damage**: evolving removes all special conditions but damage counters stay — tests must assert both.
 - **Card conservation**: every card in the game must always be accountable (deck + hand + bench + active + discard + prizes = 60). Any test that cannot reconcile the full card count has a leak.
@@ -64,25 +89,25 @@ An agent (Claude, Codex, Grok) runs the full suite unattended. All invariant tes
 
 ## Research mandate (do this FIRST, before writing app code)
 
-Before building, research and document findings in `docs/RESEARCH.md`:
+Before building, research and document findings in `builds/<agent>/docs/RESEARCH.md`:
 
 - Re-evaluate whether any existing open-source Pokemon TCG engine can be reused as a browser-native library (candidates found so far: travtrego/ryuu-play `@ptcg/common` Rules/CardManager, alexrosrgz/PokTCG 1999-format engine, bcollazo/deckgym-core Rust engine for PTCG Pocket, gemelom/ptcg-engine Python). Check whether any can run fully client-side with no server. If none fit, justify building a minimal custom state machine.
 - Check TCGdex API/database licensing and whether card JSON + images can be bundled offline.
 - Survey kid-friendly TCG tutorial UX patterns (e.g. Pokemon TCG Battle Academy physical product, Pokemon TCG Live tutorial) for tip-placement and progressive disclosure ideas.
 - Confirm Web Speech API availability and autoplay constraints in iPad Safari for the future voice layer.
-- Study the failure modes listed in the TESTING MANDATE (sourced from PTCGL bug reports and card-game QA postmortems) and map each one to a concrete test.
+- Study the failure modes listed in the TESTING MANDATE (sourced from PTCGL community bug reports and card-game QA postmostems) and map each one to a concrete test.
 - Produce a recommendation: reuse vs. build, with a proposed file/folder structure and a milestone plan (v0.1 playable core, v0.2 voice, v0.3 expanded card pool).
 
 ## Build order for the coding agent
 
-1. `docs/RESEARCH.md` — findings and recommendation, including the test-to-failure-mode mapping.
-2. Scaffold (Vite + TS + Tailwind), static-export config.
+1. `builds/<agent>/docs/RESEARCH.md` — findings and recommendation, including the test-to-failure-mode mapping.
+2. Scaffold (Vite + TS + Tailwind), static-export config, inside `builds/<agent>/`.
 3. `src/rules/` — pure TypeScript rules engine: card types, game state, action validation, turn loop, win conditions, special-condition checkup ordering. No DOM. Unit-tested first.
 4. `src/data/` — original starter deck JSON (TCGdex-compatible shape, balanced, no copyrighted text).
 5. `src/ui/` — north-south split layout, rotated player panels, drag-and-drop with rules gating, rule-tip popups, sound hooks, parent reset, save/resume.
 6. `src/ai/` or `scripts/` — unattended full-game runner + adversarial bot + invariant checker + seeded replay logger.
 7. `tests/` — the full suite from the TESTING MANDATE.
-8. README quick-start: clone, npm install, npm run dev, open on iPad via local IP; `npm test` for the unattended loop.
+8. Build-folder README: quick-start (clone, npm install, npm run dev, open on iPad via local IP) and `npm test` for the unattended loop.
 
 ## Out of scope for v1
 
@@ -93,4 +118,4 @@ Before building, research and document findings in `docs/RESEARCH.md`:
 
 ## Origin
 
-Requirements gathered via voice conversation with the project owner (Tim Ryner) on 2026-12-20. Engine research and open-source survey performed by Grok during that session; failure-mode research added 2026-12-20 from PTCGL community bug reports and card-game QA postmortems.
+Requirements gathered via voice conversation with the project owner (Tim Ryner) on 2026-12-20. Engine research and open-source survey performed by Grok during that session; failure-mode research added 2026-12-20 from PTCGL community bug reports and card-game QA postmortems. Visual design bar and multi-agent protocol added 2026-12-20.
