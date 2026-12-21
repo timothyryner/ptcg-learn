@@ -10,7 +10,7 @@ const PAGES = [
   { title: '1. Draw a card', body: 'Every turn starts the same way. Tap your deck.', pic: <Pic names={['Helpful Teacher', 'Snack Berry']} /> },
   { title: '2. Play your cards', body: 'Drag cards to play them. Attach 1 Energy each turn. Pokémon can grow by putting the next one on top.', pic: <Pic names={['Ripple', 'Tidalfur', 'Water Energy']} /> },
   { title: '3. Attack!', body: <>The little circles are the Energy an attack needs. <Pip type="Colorless" /> means any kind. Attacking ends your turn.</>, pic: <Pic names={['Flarewing']} /> },
-  { title: 'Stuck?', body: 'Cards you can play stand up tall. Tap any card to read it. Tap Hint and the game will show you a good move.', pic: <Pic names={['Friend Finder', 'Energy Lantern']} /> },
+  { title: 'Stuck?', body: 'Cards you can play stand up tall. Tap any card to read it. Tap “What can I do?” to see every move and why it helps.', pic: <Pic names={['Friend Finder', 'Energy Lantern']} /> },
 ];
 export function HowTo() {
   const [i, setI] = useState(0);

@@ -1,41 +1,37 @@
 // The coach always knows one good thing to do next, so nobody has to ask a grown-up.
 import { cardOf, getCard } from '../data';
 import { smartBot } from '../ai/bot';
-import { actorOf, findSlot, legalActions, topOf } from '../rules/engine';
+import { actorOf, findSlot, topOf } from '../rules/engine';
 import type { Action, GameState, PlayerId } from '../rules/types';
+import { endReason, glowOf, how, nextMove, why } from './guide';
 
-export type Step = 'draw' | 'play' | 'attack' | null;
-
-export function coachLine(s: GameState, player: PlayerId): { text: string; step: Step } {
+export function coachLine(s: GameState, player: PlayerId, guide = false): string {
   const actor = actorOf(s);
   const me = s.players[player];
-  if (s.phase === 'over') return { text: '', step: null };
-  if (actor !== player) return { text: s.phase === 'setup' ? `${s.players[actor].name} is getting ready.` : `${s.players[actor].name} is playing. Your turn is next!`, step: null };
+  if (s.phase === 'over') return '';
+  if (actor !== player) return s.phase === 'setup' ? `${s.players[actor].name} is getting ready.` : `${s.players[actor].name} is playing. Your turn is next!`;
   const wait = s.pending[0];
-  if (wait?.kind === 'prize') return { text: 'Take a Prize! Tap one of your glowing Prize cards.', step: 'attack' };
-  if (wait?.kind === 'promote') return { text: 'Your Active was knocked out. Tap a Bench Pokémon to send it in.', step: null };
-  if (wait) return { text: 'Pick a card from your deck.', step: 'play' };
-
-  const moves = legalActions(s);
-  const find = <T extends Action['type']>(type: T) => moves.find((m) => m.type === type) as Extract<Action, { type: T }> | undefined;
-  const nameIn = (uid: string) => cardOf(me.hand.find((c) => c.uid === uid)!).name;
+  if (wait?.kind === 'prize') return 'Take a Prize! Tap one of your glowing Prize cards.';
+  if (wait?.kind === 'promote') return 'Your Active was knocked out. Tap a Bench Pokémon to send it in.';
+  if (wait) return 'Pick a card from your deck.';
+  if (s.phase === 'draw') return 'Your turn! Tap your deck to draw a card.';
+  const next = nextMove(s)!.action;
+  if (guide) return `${how(s, next)} ${why(s, next)}`;
 
   if (s.phase === 'setup') {
-    if (!me.active) return { text: 'Drag a Basic Pokémon up to your Active spot.', step: null };
-    return { text: find('playBasic') ? 'Add more Basic Pokémon to your Bench. Then tap Ready.' : 'Looking good! Tap Ready.', step: null };
+    if (!me.active) return 'Drag a Basic Pokémon up to your Active spot.';
+    return next.type === 'playBasic' ? 'Add more Basic Pokémon to your Bench. Then tap Ready.' : 'Looking good! Tap Ready.';
   }
-  if (s.phase === 'draw') return { text: 'Your turn! Tap your deck to draw a card.', step: 'draw' };
-
-  const evolve = find('evolve');
-  if (evolve) return { text: `You can evolve! Drop ${nameIn(evolve.uid)} on ${topOf(findSlot(me, evolve.to)!).name}.`, step: 'play' };
-  if (find('attach')) return { text: 'Drag 1 Energy onto a Pokémon.', step: 'play' };
-  const basic = find('playBasic');
-  if (basic) return { text: `You can put ${nameIn(basic.uid)} on your Bench.`, step: 'play' };
-  if (find('attack')) return { text: 'Ready? Tap an attack! Attacking ends your turn.', step: 'attack' };
-  if (s.turn === 1) return { text: 'You go first, so no attack this time. Tap End turn.', step: 'attack' };
-  const stuck = me.active?.rotated;
-  if (stuck === 'asleep' || stuck === 'paralyzed') return { text: `${topOf(me.active!).name} is ${stuck === 'asleep' ? 'Asleep' : 'Paralyzed'} and cannot attack. Tap End turn.`, step: 'attack' };
-  return { text: 'Not enough Energy to attack yet. Tap End turn.', step: 'attack' };
+  const nameIn = (uid: string) => cardOf(me.hand.find((c) => c.uid === uid)!).name;
+  switch (next.type) {
+    case 'evolve': return `You can evolve! Drop ${nameIn(next.uid)} on ${topOf(findSlot(me, next.to)!).name}.`;
+    case 'attach': return 'Drag 1 Energy onto a Pokémon.';
+    case 'playBasic': return `You can put ${nameIn(next.uid)} on your Bench.`;
+    case 'trainer': return `You can play ${nameIn(next.uid)}.`;
+    case 'retreat': return `You could swap in ${topOf(findSlot(me, next.to)!).name}.`;
+    case 'attack': return 'Ready? Tap an attack! Attacking ends your turn.';
+    default: return `${endReason(s)} Tap End turn.`;
+  }
 }
 
 /** Say a move in words. */
@@ -62,8 +58,5 @@ export function describe(s: GameState, a: Action): string {
 /** A good move, in words, plus the things to light up. */
 export function hint(s: GameState): { text: string; glow: string[] } {
   const a = smartBot(s, { rng: 1 });
-  const glow = a.type === 'attack' ? [`attack-${a.index}`] : a.type === 'endTurn' || a.type === 'setupDone' ? ['end']
-    : a.type === 'draw' ? ['deck'] : a.type === 'takePrize' ? [`prize-${a.slot}`]
-    : [...('uid' in a && a.uid ? [a.uid] : []), ...('to' in a && a.to ? [a.to] : [])];
-  return { text: `Try this: ${describe(s, a)}.`, glow };
+  return { text: `Try this: ${describe(s, a)}.`, glow: glowOf(a) };
 }

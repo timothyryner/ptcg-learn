@@ -3,12 +3,14 @@ import { smartBot } from '../ai/bot';
 import { deckById, expandDeck } from '../data';
 import { quickMatch } from '../learn/quick';
 import { hint } from '../learn/coach';
+import { cautionFor, glowOf, narrate, nextMove, type Caution } from '../learn/guide';
 import { speaker } from '../learn/speech';
 import { bestTips } from '../learn/tips';
-import { actorOf, apply, createGame, newSeed, other } from '../rules/engine';
+import { actorOf, apply, check, createGame, newSeed, other } from '../rules/engine';
 import type { Action, GameEvent, GameState, PlayerId } from '../rules/types';
-import { bumpSlot, dropOutSlot, floatText, lungeSlot } from './fx';
+import { bumpSlot, carry, dropOutSlot, floatText, lungeSlot } from './fx';
 import { play, setSound } from './sound';
+import { keepAwake } from './wake';
 import { loadMatch, loadSettings, saveMatch, saveSettings, type Saved, type Settings } from './storage';
 
 export type TipKind = 'rule' | 'no' | 'hint';
@@ -18,7 +20,7 @@ export interface Drag { uid: string; from: 'hand' | 'slot'; targets: Set<string>
 
 const params = new URLSearchParams(location.search);
 /** `?speed=0` skips the waiting. Used by the browser tests. */
-const SPEED = Number(params.get('speed') ?? 1);
+export const SPEED = Number(params.get('speed') ?? 1);
 const TIP_SCALE = Number(params.get('tips') ?? 1);
 
 class Store {
@@ -42,7 +44,14 @@ class Store {
   sheets: [Sheet | null, Sheet | null] = [null, null];
   drag: Drag | null = null;
   undoStack: GameState[] = [];
+  /** A move waiting for "are you sure?" */
+  ask: { player: PlayerId; action: Action; caution: Caution } | null = null;
+  /** Whose "What can I do?" list is open. */
+  moves: PlayerId | null = null;
+  /** What the computer is about to do, said out loud first. */
+  plan: { action: Action; text: string } | null = null;
 
+  private botGo: (() => void) | null = null;
   private listeners = new Set<() => void>();
   private run = 0;
   private nextId = 1;
@@ -66,6 +75,16 @@ class Store {
     const p = actorOf(this.view);
     return this.isBot(p) ? null : p;
   }
+  /** The things to light up as the suggested next move, or as the computer's plan. */
+  nextGlow(p: PlayerId): string[] {
+    if (this.isBot(p)) return this.plan && !this.busy ? glowOf(this.plan.action) : [];
+    if (!this.settings.guide || this.actor !== p || !this.view || this.glow.length) return [];
+    const m = nextMove(this.view);
+    return m ? glowOf(m.action) : [];
+  }
+  /** The computer moves its cards slower, so they can be followed. */
+  get flightSpeed() { return SPEED * (this.solo && this.match && this.isBot(this.mover) ? 2.6 : 1); }
+  private mover: PlayerId = 0;
   get canUndo() { return this.actor !== null && this.undoStack.length > 0; }
 
   start(prizes: number = this.settings.prizes) {
@@ -100,14 +119,19 @@ class Store {
     this.run++;
     this.quick = quick;
     Object.assign(this, { screen: 'game', match: state, view: state, solo, busy: false, coin: null, banner: null, menu: false, howTo: false,
-      tips: [null, null], lastTip: [null, null], sheets: [null, null], glow: [], drag: null, undoStack: [] });
+      tips: [null, null], lastTip: [null, null], sheets: [null, null], glow: [], drag: null, undoStack: [], ask: null, moves: null, plan: null });
+    this.mover = 0;
+    this.botGo = null;
+    keepAwake(state.phase !== 'over');
     this.seen.clear();
     this.changed();
   }
   goHome() {
     this.run++;
     this.saved = loadMatch();
-    Object.assign(this, { screen: 'home', match: null, view: null, menu: false, busy: false, coin: null, banner: null });
+    Object.assign(this, { screen: 'home', match: null, view: null, menu: false, busy: false, coin: null, banner: null, ask: null, moves: null, plan: null });
+    this.tipTimers.forEach((t) => clearTimeout(t));
+    keepAwake(false);
     speaker.stop();
     this.changed();
   }
@@ -116,9 +140,20 @@ class Store {
   }
 
   /** Every tap and drop ends up here. */
-  act(player: PlayerId, action: Action): boolean {
+  act(player: PlayerId, action: Action, sure = false): boolean {
     if (!this.match || this.busy) return false;
     const before = this.match;
+    if (!sure && this.settings.guide && !this.isBot(player) && actorOf(before) === player && !check(before, player, action)) {
+      const caution = cautionFor(before, action);
+      if (caution) {
+        this.ask = { player, action, caution };
+        this.sheets[player] = null;
+        this.moves = null;
+        play('tap');
+        this.changed();
+        return false;
+      }
+    }
     const r = apply(before, player, action);
     if (!r.ok) {
       this.showTip(player, r.rejection.message, 'no');
@@ -131,10 +166,31 @@ class Store {
     this.undoStack = plain ? [...this.undoStack, before] : [];
     this.match = r.state;
     this.glow = [];
-    this.sheets = [null, null];
+    // The computer never closes a card someone is reading.
+    if (!this.isBot(player)) this.sheets = [null, null];
+    this.ask = null;
+    this.moves = null;
+    this.mover = player;
+    if (r.state.phase === 'over') keepAwake(false);
     this.save();
     void this.playOut(r.events, before, r.state);
     return true;
+  }
+  answer(go: boolean) {
+    const a = this.ask;
+    if (!a) return;
+    this.ask = null;
+    if (go) { this.act(a.player, a.action, true); return; }
+    this.glow = a.caution.glow;
+    play('tap');
+    this.changed();
+  }
+  showMoves(player: PlayerId | null) { this.moves = player; play('tap'); this.changed(); }
+  /** Picked from the list: light it up and say how, so the player makes the move themselves. */
+  showMe(player: PlayerId, action: Action, text: string) {
+    this.moves = null;
+    this.glow = glowOf(action);
+    this.showTip(player, text, 'hint');
   }
   undo() {
     if (!this.canUndo) return;
@@ -176,10 +232,19 @@ class Store {
   private async scene(events: GameEvent[], before: GameState, after: GameState, live: () => boolean) {
     const has = (t: GameEvent['type']) => events.some((e) => e.type === t);
     this.changed();
+    const slow = this.isBot(this.mover) && SPEED > 0;
+    const pace = this.settings.guide ? 1 : 0.6;
+    if (slow) for (const e of events) {
+      if (!live()) return;
+      const half = `.half.p1`;
+      if (e.type === 'attached' || e.type === 'evolved') await carry(e.uid, `[data-slot="${e.to}"]`, 1300 * pace * SPEED, false);
+      else if (e.type === 'played') await carry(e.uid, e.to === 'active' ? `${half} .active-zone` : `${half} .row-bench .empty`, 1300 * pace * SPEED, false);
+      else if (e.type === 'trainer') await carry(e.uid, '[data-pile="discard-1"]', 2600 * pace * SPEED, true);
+    }
     for (const e of events) {
       if (!live()) return;
       if (e.type === 'goesFirst') { this.banner = `${before.players[e.player].name} goes first!`; play('coin'); this.changed(); await this.wait(1300); this.banner = null; }
-      else if (e.type === 'attack') { play('attack'); lungeSlot(e.uid, SPEED); await this.wait(260); }
+      else if (e.type === 'attack') { play('attack'); lungeSlot(e.uid, slow ? SPEED * 2 : SPEED); await this.wait(slow ? 520 : 260); }
       else if (e.type === 'coin') {
         this.coin = { heads: e.heads, why: e.why, id: this.nextId++ };
         play('coin');
@@ -188,7 +253,7 @@ class Store {
         if (!live()) return;
         this.coin = null;
         this.changed();
-      } else if (e.type === 'damage') { floatText(e.uid, `-${e.amount}`, e.weakness ? 'big' : 'hurt', SPEED); bumpSlot(e.uid, SPEED); await this.wait(550); }
+      } else if (e.type === 'damage') { floatText(e.uid, `-${e.amount}`, e.weakness ? 'big' : 'hurt', SPEED); bumpSlot(e.uid, SPEED); await this.wait(slow ? 1000 : 550); }
       else if (e.type === 'heal') { floatText(e.uid, `+${e.amount}`, 'heal', SPEED); play('heal'); await this.wait(300); }
       else if (e.type === 'ko') { play('ko'); dropOutSlot(e.uid, SPEED); await this.wait(520); }
     }
@@ -200,10 +265,12 @@ class Store {
     for (const t of bestTips(events, before)) {
       const n = (this.seen.get(`${t.player}${t.key}`) ?? 0) + 1;
       this.seen.set(`${t.player}${t.key}`, n);
+      // The walkthrough already says what is next, so small reminders only show once.
+      if (this.settings.guide && n > 1 && t.weight < 3) continue;
       if (!this.isBot(t.player) && (this.settings.helper[t.player] || n <= 2 || t.weight >= 6)) this.showTip(t.player, t.text, 'rule', t.say);
     }
     this.changed();
-    await this.wait(380);
+    await this.wait(slow ? 1000 : 380);
   }
 
   showTip(player: PlayerId, text: string, kind: TipKind, say?: string) {
@@ -245,13 +312,25 @@ class Store {
 
   private botSoon() {
     const s = this.match;
-    if (!s || !this.solo || s.phase === 'over' || actorOf(s) !== 1) return;
+    if (!s || !this.solo || s.phase === 'over' || actorOf(s) !== 1) { if (this.plan) { this.plan = null; this.changed(); } return; }
     const run = this.run;
-    setTimeout(() => {
+    const action = smartBot(s, { rng: 1 });
+    const text = narrate(s, action);
+    this.plan = { action, text };
+    // Long enough to read it, then a moment to find the card.
+    const time = (this.settings.guide ? Math.max(2600, 1100 + text.length * 48) : 900 + text.length * 16) * SPEED;
+    const go = () => {
       if (run !== this.run || this.match !== s || this.busy) return;
-      const a = smartBot(s, { rng: 1 });
-      this.act(1, a);
-    }, 850 * SPEED);
+      // Reading a card or the menu pauses the computer.
+      if (this.sheets[0] || this.menu || this.howTo) { setTimeout(go, 300); return; }
+      this.botGo = null;
+      this.act(1, action);
+    };
+    this.botGo = go;
+    setTimeout(go, time);
+    this.changed();
   }
+  /** Skip the wait and let the computer make its move now. */
+  hurry() { this.botGo?.(); }
 }
 export const store = new Store();

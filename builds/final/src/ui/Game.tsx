@@ -1,31 +1,22 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { coachLine } from '../learn/coach';
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { turnSteps } from '../learn/guide';
 import { actorOf } from '../rules/engine';
 import { installDrag } from './drag';
 import { Flights } from './fx';
 import { Half } from './Half';
 import { store } from './store';
+import { screenReport } from './wake';
 
-const speed = Number(new URLSearchParams(location.search).get('speed') ?? 1);
+const STEP_WORD = { done: 'done', now: 'do this now', later: 'later', none: 'none in hand' };
 
 export function Game() {
   const board = useRef<HTMLDivElement>(null);
   const flights = useRef(new Flights());
   useLayoutEffect(() => installDrag(board.current!), []); // ready before the first frame
-  useLayoutEffect(() => { flights.current.update(speed); });
-  useEffect(() => {
-    // Thinking takes time: keep the iPad awake while a match is open.
-    let lock: WakeLockSentinel | null = null;
-    const hold = () => { if (document.visibilityState === 'visible') navigator.wakeLock?.request('screen').then((l) => { lock = l; }).catch(() => {}); };
-    hold();
-    document.addEventListener('visibilitychange', hold);
-    return () => { document.removeEventListener('visibilitychange', hold); void lock?.release().catch(() => {}); };
-  }, []);
+  useLayoutEffect(() => { flights.current.update(store.flightSpeed); });
   const s = store.view!;
   const actor = actorOf(s);
-  const step = s.phase === 'over' ? null : coachLine(s, actor).step;
-  const steps = [['draw', 'Draw'], ['play', 'Play cards'], ['attack', 'Attack']] as const;
-  const at = steps.findIndex(([k]) => k === step);
+  const steps = turnSteps(s);
   const turned = actor === 1 && !store.solo;
 
   return (
@@ -36,10 +27,9 @@ export function Game() {
         <div class={`whose ${turned ? 'turned-text' : ''}`} data-turn={actor}>
           {s.phase === 'over' ? <b>Game over</b> : <>
             <b>{s.phase === 'setup' ? `${s.players[actor].name}: get ready` : `${s.players[actor].name}'s turn`}</b>
-            {s.phase !== 'setup' && <ol class="steps">{steps.map(([k, word], i) => <li key={k} class={i < at ? 'done' : i === at ? 'now' : ''}>{word}</li>)}</ol>}
+            {!!steps.length && <ol class="steps" aria-label="This turn">{steps.map((x, i) => <li key={x.id} class={x.state} data-step={x.id} data-state={x.state} aria-label={`${x.word}: ${STEP_WORD[x.state]}`}><i>{x.state === 'done' ? '✓' : x.state === 'none' ? '–' : i + 1}</i>{x.word}</li>)}</ol>}
           </>}
         </div>
-        <button type="button" class="btn small" aria-pressed={store.settings.sound} onClick={() => store.set({ sound: !store.settings.sound })}>{store.settings.sound ? 'Sound on' : 'Sound off'}</button>
       </div>
       <Half s={s} p={0} />
 
@@ -58,7 +48,7 @@ export function Game() {
 function Menu() {
   const [sure, setSure] = useState(false);
   const close = () => { store.menu = false; store.changed(); };
-  const { helper, names } = store.settings;
+  const { helper, names, guide, sound } = store.settings;
   return (
     <div class="veil" onClick={(e) => e.target === e.currentTarget && close()}>
       <div class="panel menu" role="dialog" aria-label="Menu">
@@ -72,10 +62,13 @@ function Menu() {
           <button type="button" class="btn" data-act="restart" onClick={() => setSure(true)}>Start over</button>
           <button type="button" class="btn" onClick={() => { store.howTo = true; close(); }}>How to play</button>
           <button type="button" class="btn" data-act="home" onClick={() => store.goHome()}>Save and quit</button>
+          <label class="switch"><input type="checkbox" data-act="guide" checked={guide} onChange={() => store.set({ guide: !guide })} /><span>Walkthrough<small>Shows your next move and why</small></span></label>
+          <label class="switch"><input type="checkbox" data-act="sound" checked={sound} onChange={() => store.set({ sound: !sound })} /><span>Sound</span></label>
           {([0, 1] as const).filter((p) => !store.isBot(p)).map((p) => (
             <label key={p} class="switch"><input type="checkbox" checked={helper[p]} onChange={() => store.set({ helper: helper.map((h, i) => (i === p ? !h : h)) as [boolean, boolean] })} />
               <span>Extra help for {store.match?.players[p].name ?? names[p]}<small>Bigger words, slower tips</small></span></label>
           ))}
+          <p class="fine" data-screen>{screenReport()}</p>
         </>}
       </div>
     </div>

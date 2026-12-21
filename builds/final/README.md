@@ -17,25 +17,38 @@ Over plain Wi-Fi the computer must be on when the page is opened; after that the
 
 **On an iPad with no computer at all:** put this folder on any `https://` static host, open it once in Safari, then Share > Add to Home Screen. From then on it opens offline. (Safari only keeps an offline copy of `https` pages.)
 
-Then: tap **Play now** and put the iPad flat between you. Both teams are already out, so the first move is to draw a card.
-For names, other decks or a 6-Prize game, tap **Names and decks**.
+Then: tap **1 Player** to play the computer, or **2 Players** and put the iPad flat between you. Both teams are already out, so the first move is to draw a card.
+For names, other decks or a 6-Prize game, tap **More options**.
+
+## The walkthrough, for people who have never played
+
+It starts switched on. Turn it off on the first screen or in the Menu.
+
+- The coach names your next move and why it helps, and lights up the cards for it.
+- **What can I do?** lists every kind of move: what helps now, what can wait, and why the rest is not possible yet.
+- **Are you sure?** appears before you end your turn or attack with something useful left to do, and before a move you may regret. Go back, or do it anyway.
+- The bar in the middle ticks off the same four steps every turn: Draw, Play cards, Energy, Attack or end.
+- The computer says what it will do and why, lights up the card, then carries it over slowly. **Next** skips the wait. Opening a card or the Menu pauses it.
+
+## If the screen goes black
+
+The game asks the iPad to stay awake and asks again on every tap. Home Screen copies need iPadOS 18.4 or later for that. A magnetic cover folded behind the iPad can also lock it, even mid-tap; try it with the cover off. The bottom line of the Menu says how often the screen went away and how long after your last tap.
 
 ## How it helps a seven-year-old
 
 - Cards that can be played stand up with a gold edge. Everything else rests.
-- The coach line always names one good next step. **Hint** picks a move and lights it up.
+- With the walkthrough off, the coach still names one good next step, and **Hint** picks a move and lights it up.
 - Every "no" says why: "You can only attach 1 Energy each turn."
 - Drag, or tap a card and press the button that says what it does.
 - **Undo** fixes a slipped finger, unless a card was drawn or a coin was flipped.
 - **Extra help** is set per player: bigger words and slower tips for one, brisk for the other.
 - **Menu > Start over** resets, and asks first. Closing the page saves the match.
-- **Just me** plays against the computer.
 
 If there is no sound, check the iPad's silent switch and volume.
 
 ## The decks
 
-Team Sun and Team Sea are the painted pair and the ones **Play now** deals. Thunder Garden and Steam Springs add Pokémon that evolve twice. Each pair is matched: the same computer player wins about half the time with either. Across pairs it is less even, because of Weakness. The widest gap is about 32 to 68.
+Team Sun and Team Sea are the painted pair and the ones **1 Player** and **2 Players** deal. Thunder Garden and Steam Springs add Pokémon that evolve twice. Each pair is matched: the same computer player wins about half the time with either. Across pairs it is less even, because of Weakness. The widest gap is about 32 to 68.
 
 ## Who made what
 
@@ -63,7 +76,7 @@ A failing match prints its seed and the exact command that replays it.
 | --- | --- |
 | `src/rules` | The engine. Pure functions, no DOM. `check` is the one gate, `apply` the one way to change a match |
 | `src/data` | 43 original cards and 4 decks, in TCGdex's field names |
-| `src/learn` | Tips, the coach, Hint, "Play now", and the empty socket for a voice (`speech.ts`) |
+| `src/learn` | Tips, the coach, the walkthrough (`guide.ts`), Hint, the quick start, and the empty socket for a voice (`speech.ts`) |
 | `src/ai` | Bots, the rule-breaking bot, the match simulator |
 | `src/ui` | The table, dragging, original artwork, sound |
 | `tests` | `unit`, `sim`, `e2e`, and [the iPad checklist](tests/IPAD-CHECKLIST.md) |

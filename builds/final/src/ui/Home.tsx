@@ -10,19 +10,21 @@ const HowButton = () => <button type="button" class="btn" data-act="how" onClick
 
 export function Home() {
   const [setup, setSetup] = useState(false);
-  const { saved } = store;
+  const { saved, settings: o } = store;
   if (setup) return <Setup back={() => setSetup(false)} />;
   return (
     <main class="home">
       <h1>PTCG Learn</h1>
-      <p class="lead">Sit across from each other, put the iPad in the middle, and battle.</p>
       <div class="hero"><Art card={cardByName('Solmane')} /><Art card={cardByName('Tidalfur')} /></div>
       {saved && <button type="button" class="btn ready resume" data-act="resume-game" onClick={go(() => store.resume())}>
         Keep playing<small>{saved.match.players[0].name} and {saved.match.players[1].name}, {saved.match.turn ? `turn ${saved.match.turn}` : 'getting ready'}</small></button>}
-      <button type="button" class={`btn play ${saved ? '' : 'ready'}`} data-act="play" onClick={go(() => store.startQuick(false))}>{saved ? 'New game' : 'Play now'}<small>2 players, Team Sun and Team Sea</small></button>
+      <div class="modes" role="group" aria-label="New game">
+        <button type="button" class={`btn play ${saved ? '' : 'ready'}`} data-act="play-solo" onClick={go(() => store.startQuick(true))}>1 Player<small>You and the computer</small></button>
+        <button type="button" class={`btn play ${saved ? '' : 'ready'}`} data-act="play" onClick={go(() => store.startQuick(false))}>2 Players<small>Share the iPad</small></button>
+      </div>
+      <label class="switch walk"><input type="checkbox" data-act="guide" checked={o.guide} onChange={() => store.set({ guide: !o.guide })} /><span>Walkthrough<small>New here? It shows your next move and why.</small></span></label>
       <div class="home-go">
-        <button type="button" class="btn" data-act="play-solo" onClick={go(() => store.startQuick(true))}>Just me</button>
-        <button type="button" class="btn" data-act="setup" onClick={() => setSetup(true)}>Names and decks</button>
+        <button type="button" class="btn" data-act="setup" onClick={() => setSetup(true)}>More options</button>
         <HowButton />
       </div>
     </main>
@@ -37,8 +39,8 @@ function Setup({ back }: { back: () => void }) {
   return (
     <main class="home setup">
       <div class="choice" role="group" aria-label="Who is playing">
-        <button type="button" aria-pressed={!o.solo} onClick={() => store.set({ solo: false })}>2 players</button>
-        <button type="button" aria-pressed={o.solo} data-act="solo" onClick={() => store.set({ solo: true })}>Just me</button>
+        <button type="button" aria-pressed={o.solo} data-act="solo" onClick={() => store.set({ solo: true })}>1 Player</button>
+        <button type="button" aria-pressed={!o.solo} onClick={() => store.set({ solo: false })}>2 Players</button>
       </div>
       <div class="seats">{([0, 1] as PlayerId[]).map((p) => {
         const bot = o.solo && p === 1;

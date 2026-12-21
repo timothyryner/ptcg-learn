@@ -24,8 +24,8 @@ function fitness(slot: Slot, foe: Slot | null): number {
   return Math.max(0, ...hits) * 2 + hpLeft(slot) / 2 + slot.energy.length * 8;
 }
 
-/** A sensible beginner: build up, heal, evolve, then hit as hard as possible. */
-export const smartBot: Bot = (s) => {
+/** Every legal move with a score. Above 0 means it helps right now; ending the turn is always 0. */
+export function rateMoves(s: GameState): { action: Action; score: number }[] {
   const p = actorOf(s);
   const me = s.players[p];
   const foe = s.players[other(p)].active;
@@ -95,14 +95,10 @@ export const smartBot: Bot = (s) => {
       }
     }
   };
-  let best: Action | null = null;
-  let top = -Infinity;
-  for (const a of legalActions(s)) {
-    const n = score(a);
-    if (n > top) { top = n; best = a; }
-  }
-  return best!;
-};
+  return legalActions(s).map((action) => ({ action, score: score(action) }));
+}
+/** A sensible beginner: build up, heal, evolve, then hit as hard as possible. */
+export const smartBot: Bot = (s) => rateMoves(s).reduce((best, m) => (m.score > best.score ? m : best)).action;
 
 /** The name of an evolution card in the deck that fits something in play and is not already in hand. */
 function wantedEvolution(s: GameState): string | null {

@@ -4,6 +4,7 @@ import { Game } from './Game';
 import { Home } from './Home';
 import { HowTo } from './HowTo';
 import { store } from './store';
+import { watchScreen } from './wake';
 import './styles.css';
 
 /** 1rem is 10 units of a 768 x 920 table, scaled to fit whatever screen this is. */
@@ -14,6 +15,7 @@ function fit() {
 }
 fit();
 window.addEventListener('resize', fit);
+watchScreen();
 
 function App() {
   const [, redraw] = useState(0);
