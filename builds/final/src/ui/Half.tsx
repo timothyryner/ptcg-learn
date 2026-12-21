@@ -51,12 +51,13 @@ export function Half({ s, p }: { s: GameState; p: PlayerId }) {
   const n = hand.length + gaps;
   const setup = s.phase === 'setup';
   const over = s.phase === 'over';
+  const waiting = !over && actorOf(s) !== p;
   const sheet = store.sheets[p];
   const active = me.active;
   const prizeSlots = me.prizes.length ? me.prizes : Array(s.prizeCount).fill(null);
 
   return (
-    <section class={cx('half', `p${p}`, p === 1 && (store.solo ? 'upsidedown' : 'turned'), !over && actorOf(s) === p && 'on', helper && 'helper', target('table') && 'target-table')}
+    <section class={cx('half', `p${p}`, p === 1 && (store.solo ? 'upsidedown' : 'turned'), !over && !waiting && 'on', waiting && 'waiting', helper && 'helper', target('table') && 'target-table')}
       data-drop="table" data-player={p} aria-label={`${me.name}'s side`}>
       <div class="row-active">
         <button type="button" class={cx('prizes', `prizes-${s.prizeCount}`)} aria-label={`${me.name}'s Prize cards, ${me.prizes.filter(Boolean).length} left`}
@@ -78,7 +79,7 @@ export function Half({ s, p }: { s: GameState; p: PlayerId }) {
           {active && !setup && topOf(active).attacks.map((a, index) => {
             const ok = moves.some((m) => m.type === 'attack' && m.index === index);
             return (
-              <button key={a.name} type="button" class={cx('attack', ok && 'ready', glow(`attack-${index}`) && 'glow', next(`attack-${index}`))} data-attack={index} data-playable={ok ? '1' : undefined} disabled={bot || over}
+              <button key={a.name} type="button" class={cx('attack', ok && 'ready', glow(`attack-${index}`) && 'glow', next(`attack-${index}`))} data-attack={index} data-playable={ok ? '1' : undefined} disabled={bot || over || waiting}
                 onClick={() => store.act(p, { type: 'attack', index })}>
                 <AttackRow slot={active} foe={foe.active} index={index} />
               </button>
@@ -89,7 +90,7 @@ export function Half({ s, p }: { s: GameState; p: PlayerId }) {
 
         <div class="side">
           {active && !setup && (
-            <button type="button" class={cx('retreat', legal('retreat') && 'ready')} disabled={bot || over}
+            <button type="button" class={cx('retreat', legal('retreat') && 'ready')} disabled={bot || over || waiting}
               onClick={() => { const r = moves.filter((m) => m.type === 'retreat'); if (r.length) store.openSheet(p, { kind: 'card', uid: active.uid, owner: p }); else store.act(p, { type: 'retreat', to: me.bench[0]?.uid ?? '' }); }}>
               Retreat {topOf(active).retreat ? <Cost cost={Array(topOf(active).retreat).fill('Colorless')} /> : <b>free</b>}
             </button>
