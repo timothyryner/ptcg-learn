@@ -53,7 +53,7 @@ test('only the player whose turn it is has playable cards, and the other side is
   await expect(page.locator(`${foe} [data-playable]`)).toHaveCount(0);
   await drag(page, `${foe} [data-card="Fire Energy"]`, `${foe} .slot-active`);
   await expect(page.locator(`${foe} [data-tip=no]`)).toContainText("turn right now");
-  await expect(page.locator(`${foe} .slot-active .pip`)).toHaveCount(0);
+  await expect(page.locator(`${foe} .slot-active .pips .pip`)).toHaveCount(0);
   await page.click(`${me} [data-act=end]`);
   await expect(page.locator(`${foe} [data-playable]`)).not.toHaveCount(0);
   await expect(page.locator(`${me} [data-playable]`)).toHaveCount(0);
@@ -266,11 +266,15 @@ test('at normal speed, animations never leave the game stuck', async ({ page }) 
   await expect(page.locator(`${foe} [data-playable]`)).not.toHaveCount(0);
 });
 
-test('home: 1 Player and 2 Players come first, everything else is one tap away', async ({ page }) => {
+test('home: shuffle changes both teams and both player modes stay available', async ({ page }) => {
   await page.goto(FILE);
-  await expect(page.locator('.home .btn')).toHaveCount(4);
-  await expect(page.locator('.home .btn').nth(0)).toContainText('1 Player');
-  await expect(page.locator('.home .btn').nth(1)).toContainText('2 Players');
+  await page.click('[data-act=shuffle]');
+  const teams = await page.locator('.matchup > div > b').allTextContents();
+  expect(new Set(teams).size).toBe(2);
+  expect(teams).not.toContain('Team Sun');
+  expect(teams).not.toContain('Team Sea');
+  await expect(page.locator('.home .play').nth(0)).toContainText('1 Player');
+  await expect(page.locator('.home .play').nth(1)).toContainText('2 Players');
   await expect(page.locator('[data-act=guide]')).toBeChecked();
   await page.click('[data-act=setup]');
   await expect(page.locator('text=Full game')).toBeVisible();
@@ -593,6 +597,13 @@ test('installed copy opens with no internet', async ({ page, context, browserNam
   await page.goto(process.env.GAME_URL!);
   await page.evaluate(() => navigator.serviceWorker.ready);
   await expect.poll(() => page.evaluate(async () => (await caches.keys()).length)).toBe(1);
+  // Poison the offline copy. A normal online reload must replace it before going offline.
+  await page.evaluate(async () => {
+    const cache = await caches.open((await caches.keys())[0]);
+    for (const path of ['./', './index.html']) await cache.put(path, new Response('Old game'));
+  });
+  await page.reload();
+  await expect(page.locator('h1')).toHaveText('Learn Pokémon');
   await context.setOffline(true);
   await page.reload();
   await expect(page.locator('h1')).toHaveText('Learn Pokémon');
@@ -608,7 +619,7 @@ test('a family adds its own cards, plays them, and they are still there after a 
   await page.click('[data-act=ours-1]');
   await expect(page.locator(`${me} .slot-active`)).toHaveAttribute('aria-label', /Test Dino/);
   await expect(page.locator(`${foe} .slot-active`)).toHaveAttribute('aria-label', /Test Knight/);
-  await expect(page.locator(`${me} .slot-active .photo`)).toBeVisible();
+  await expect(page.locator(`${me} .slot-active .printed img`)).toBeVisible();
   await page.reload();
   await expect(page.locator('[data-act=ours-0]')).toBeVisible();
   await page.click('[data-act=resume-game]');

@@ -15,6 +15,14 @@ const flame = (x: number, y: number, s = 1) => `<g transform="translate(${x} ${y
 const flower = (x: number, y: number, c: string, s = 1) => `<g transform="translate(${x} ${y}) scale(${s})">${[0, 72, 144, 216, 288].map((a) => `<ellipse cx="0" cy="-3.6" rx="2.6" ry="3.4" fill="${c}" transform="rotate(${a})"/>`).join('')}<circle r="2.2" fill="#ffd257"/></g>`;
 
 const CREATURES: Record<string, string> = {
+  Spriglet: e(60,58,24,25,'#ab6536') + e(60,59,20,17,'#ffdc95') + e(60,36,28,10,'#42763f') + leaf(58,35,-30,'#76bd39') + eyes(60,55,10) + smile(60,63),
+  Oakwarden: flip(p('M60 83L21 85 37 67 31 29 14 15 39 21 44 7 52 38 60 34Z','#874e30') + e(32,26,21,13,'#438548')) + e(60,50,24,27,'#d79a50') + e(60,23,27,16,'#79af33') + eyes(60,47,13,5) + flip(leaf(60,58,55,'#347249',.7)),
+  Glowick: e(60,74,25,9,'#b44330') + e(60,56,20,24,'#fff1b4') + flame(60,37,1.1) + eyes(60,54,10) + blush(60,61,14) + smile(60,63),
+  Lanternox: flip(p('M54 36Q10 49 18 7Q27 29 52 19Z','#872636') + flame(26,35,.8)) + e(60,48,29,34,'#c74927') + flame(60,35,1) + eyes(60,45,15,5) + e(60,64,21,13,'#ffbc68') + eyes(60,62,8,2),
+  Pearlbit: flip(p('M60 75Q-4 50 37 22Q46 3 60 18Z','#9562b4')) + e(60,50,20,21,'#fffaff') + eyes(60,47,10) + smile(60,54) + e(60,69,34,10,'#dc91cf'),
+  Reefqueen: flip(p('M59 66Q10 88 17 34L38 45 28 19 60 43Z','#3474aa') + e(29,51,5,5,'#fafbfa')) + e(60,54,25,26,'#8ee3de') + p('M40 34L35 10 52 21 60 4 68 21 85 10 80 34Z','#f2ad31') + e(60,25,6,6,'white') + eyes(60,50,12) + smile(60,60),
+  Zipkit: flip(p('M58 38L32 13 31 53Z','#6b4063')) + e(60,53,29,24,'#ffb92d') + eyes(60,49,12) + flip(line('M38 56L19 50M37 61L20 64',INK,2)) + smile(60,59),
+  Voltlynx: flip(p('M60 76L18 60 32 52 17 36 33 39 24 6 60 32Z','#473568') + p('M60 80L31 57 46 54 36 34 60 41Z','#ffce43')) + p('M54 14H73L60 29H70L51 49 55 34H47Z','white') + eyes(60,51,12,5) + smile(60,62),
   Budbun: flip(p('M52 40C38 30 36 10 44 5C54 8 60 26 58 40Z', '#7cc26a') + p('M50 34C43 26 41 16 45 11C51 15 54 26 54 35Z', '#bfe6a6')) +
     e(60, 72, 21, 14, '#dff0c8') + e(60, 52, 24, 20, '#eef7da') + e(47, 82, 8, 5, '#eef7da') + e(73, 82, 8, 5, '#eef7da') +
     p('M60 36C52 32 53 22 60 17C67 22 68 32 60 36Z', '#ef83a6') + p('M60 36C56 31 57 24 60 17C63 24 64 31 60 36Z', '#f8b3c8') +

@@ -44,5 +44,7 @@ export function removePack() {
   try { localStorage.removeItem(KEY); } catch { /* nothing kept */ }
 }
 export function loadPack() {
+  const embedded = typeof document !== 'undefined' && document.getElementById('private-pack')?.textContent;
+  if (embedded && !usePack(JSON.parse(embedded))) return;
   try { const kept = localStorage.getItem(KEY); if (kept) usePack(JSON.parse(kept)); } catch { /* private mode or damaged: play without them */ }
 }

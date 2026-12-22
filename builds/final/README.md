@@ -18,7 +18,7 @@ Over plain Wi-Fi the computer must be on when the page is opened; after that the
 **On an iPad with no computer at all:** put this folder on any `https://` static host, open it once in Safari, then Share > Add to Home Screen. From then on it opens offline. (Safari only keeps an offline copy of `https` pages.)
 
 Then: tap **1 Player** to play the computer, or **2 Players** and put the iPad flat between you. Both teams are already out, so the first move is to draw a card.
-For names, other decks or a 6-Prize game, tap **More options**.
+For names, other decks or a 6-Prize game, tap **Deal by hand**.
 
 ## The walkthrough, for people who have never played
 
@@ -51,7 +51,11 @@ If there is no sound, check the iPad's silent switch and volume.
 
 ## The decks
 
-Team Sun and Team Sea are the painted pair and the ones **1 Player** and **2 Players** deal. Thunder Garden and Steam Springs add Pokémon that evolve twice. Each pair is matched: the same computer player wins about half the time with either. Across pairs it is less even, because of Weakness. The widest gap is about 32 to 68.
+Team Sun and Team Sea open the first match. Tap **Shuffle teams** for two different decks. Thunder Garden and Steam Springs feature two-stage evolutions. Ember Grove can heal or spend Energy for a heavy hit. Storm Bay draws cards and can damage the Bench.
+
+Quick starts find a playable opening for each side and put two cards out. **Deal by hand** gives you a regular shuffled opening with mulligans and lets you choose your Active and Bench.
+
+Tap **Add our cards** on the home screen and choose your private pack once per browser. Keep a copy of the file for other devices. Online refreshes fetch the game again and keep a copy for offline play. They leave local matches and imported cards alone.
 
 ## Who made what
 
@@ -78,7 +82,7 @@ A failing match prints its seed and the exact command that replays it.
 | Folder | What is there |
 | --- | --- |
 | `src/rules` | The engine. Pure functions, no DOM. `check` is the one gate, `apply` the one way to change a match |
-| `src/data` | 43 original cards and 4 decks, in TCGdex's field names |
+| `src/data` | 51 original cards and 6 decks, in TCGdex's field names |
 | `src/learn` | Tips, the coach, the walkthrough (`guide.ts`), Hint, the quick start, and the empty socket for a voice (`speech.ts`) |
 | `src/ai` | Bots, the rule-breaking bot, the match simulator |
 | `src/ui` | The table, dragging, original artwork, sound |

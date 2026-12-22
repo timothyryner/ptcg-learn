@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { cardOf, pokemonOf } from '../../src/data';
+import { cardOf, DECKS, pokemonOf } from '../../src/data';
 import { quickMatch } from '../../src/learn/quick';
 import { checkInvariants } from '../../src/rules/invariants';
 
@@ -26,4 +26,13 @@ it('"Play now" always deals a full, legal table with a good first hand', () => {
 it('the same seed always deals the same table, even the largest one', () => {
   expect(quickMatch(77, ['A', 'B'])).toEqual(quickMatch(77, ['A', 'B']));
   expect(() => quickMatch(0xffffffff, ['A', 'B'])).not.toThrow();
+});
+
+it('can auto-set up every ordered matchup offered by Shuffle teams', () => {
+  for (const a of DECKS) for (const b of DECKS) {
+    if (a.id === b.id) continue;
+    const { state } = quickMatch(7391, ['A', 'B'], [a.id, b.id]);
+    expect(state.players.map(p => p.deckId)).toEqual([a.id, b.id]);
+    expect(checkInvariants(state)).toEqual([]);
+  }
 });

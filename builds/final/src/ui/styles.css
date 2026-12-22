@@ -231,3 +231,44 @@ svg { display: block; width: 100%; height: 100%; }
 .detail-attack > .atk-name { display: block; }
 .ours { width: 100%; } .ours .modes { grid-template-columns: repeat(3, 1fr); width: 100%; } .ours .modes .play { min-height: 7rem; font-size: 2rem; } .ours .play small { font-size: 1.2rem; }
 .version { justify-self: center; align-self: center; font-size: 1.3rem; color: var(--soft); user-select: text; -webkit-user-select: text; }
+
+/* Keep a full portrait print beside the live counters. */
+.mon { display:grid; grid-template-columns: 6.5rem 1fr; grid-template-rows:auto auto 1fr auto; column-gap:.4rem; padding:.2rem; border:0; background:rgba(255,250,241,.65); overflow:visible }
+.on-table { grid-row:1/-1; min-height:0; width:100%; height:9rem }
+.on-table .face { --u:.55rem }
+.mon-name,.rank,.mon-foot,.mon .pips,.mon .conds { position:static }
+.mon-name { padding:.35rem 0 0; font-size:1.16rem; color:var(--ink); background:none; white-space:normal; overflow-wrap:anywhere }
+.rank { font-size:1rem; color:#53485c; font-weight:650 }
+.mon-foot { display:flex; flex-direction:column; justify-content:end; grid-row:4; background:none; padding:.2rem; gap:.25rem }
+.mon .pips { justify-content:center; gap:0; flex-wrap:wrap }
+.mon .pips .pip { width:1.7rem; height:1.7rem }
+.mon .hp { display:grid; grid-template-columns:auto auto; justify-content:center; gap:0 .25rem; align-items:baseline }
+.mon .bar { grid-column:1/-1; width:5.2rem; height:.6rem }
+.mon-active { grid-template-columns:11.6rem 1fr }
+.mon-active .on-table { height:16.2rem }
+.mon-active .face { --u:.98rem }
+.mon-active .mon-name { font-size:1.28rem }
+.mon-active .rank { font-size:1.15rem }
+.mon-active .pips .pip { width:2rem; height:2rem }
+.mon-active .bar { height:.9rem; width:6rem }
+.mon .conds { align-content:center; justify-items:center }
+.mon .cond { font-size:1rem; padding:.15rem .35rem }
+.face:not(.printed) { border-color:#ffdb71 #d59736 #bf8030 #ffe398; background-color:#fff1cb }
+.home { gap:1.4rem }
+.home > * { flex-shrink:0 }
+.home::before,.home::after { content:''; margin:auto }
+.home { justify-content:flex-start }
+.matchup { display:flex; align-items:center; justify-content:center; gap:2rem; padding-bottom:3.3rem }
+.matchup > div { width:14rem; height:19.6rem; text-align:center; font-size:1.6rem; line-height:3rem }
+.matchup > div:last-of-type { order:2 }
+.matchup .face { --u:1.15rem }
+.matchup button { background:var(--ink); color:white }
+.home h1,.setup h2 { text-align:center }
+.home .play { min-height:8rem }
+.ours .art { float:left; width:5rem; height:5rem; border-radius:50%; margin-right:.5rem }
+.ours small { font-size:1.45rem }
+.add-cards { display:grid; place-items:center }
+.add-cards input { width:100%; height:100%; cursor:pointer }
+.deck-pick select { width:100%; font:inherit; font-weight:700; color:inherit; padding:.8rem; border:none; border-radius:.8rem; background:var(--paper) }
+.deck-pick .art { height:15rem }
+.setup > h2 { font-size:2.5rem }

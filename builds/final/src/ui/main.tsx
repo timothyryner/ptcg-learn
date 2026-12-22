@@ -30,5 +30,5 @@ if (location.protocol.startsWith('http')) {
   link.rel = 'manifest';
   link.href = './manifest.webmanifest';
   document.head.append(link);
-  if (isSecureContext && 'serviceWorker' in navigator) void navigator.serviceWorker.register('./sw.js').catch(() => {});
+  if (isSecureContext && 'serviceWorker' in navigator) void navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(() => {});
 }
