@@ -20,6 +20,10 @@ Over plain Wi-Fi the computer must be on when the page is opened; after that the
 Then: tap **1 Player** to play the computer, or **2 Players** and put the iPad flat between you. Both teams are already out, so the first move is to draw a card.
 For names, other decks or a 6-Prize game, tap **Deal by hand**.
 
+## Turn the iPad during play
+
+Portrait stacks the Active, Bench, coach and hand in rows. Landscape places the Active in the middle with Prizes on the left and the deck and discard pile on the right. The Bench and hand sit next to each other along your edge. Rotate at any point to switch layouts without leaving the match. In two-player games the far side faces the other player. In solo games both sides face you.
+
 ## The walkthrough, for people who have never played
 
 It starts switched on. Turn it off on the first screen or in the Menu.

@@ -69,6 +69,7 @@ export const stopCarrying = () => document.querySelectorAll('.carried').forEach(
 
 /** Cards glide from where they were to where they are now, whichever part of the table that is. */
 export class Flights {
+  private viewport = "";
   private last = new Map<string, DOMRect>();
   /** Cards still in the air. Measuring one mid-flight would send it off again from the wrong place. */
   private flying = new WeakMap<HTMLElement, DOMRect>();
@@ -78,6 +79,12 @@ export class Flights {
     return now;
   }
   update(speed: number) {
+    // Rotation changes every slot at once. Do not replay that as a move.
+    const size = `${innerWidth}x${innerHeight}`;
+    if (size !== this.viewport) {
+      this.last.clear();
+      this.viewport = size;
+    }
     const now = this.scan();
     if (this.last.size && speed && !calm()) {
       let order = 0;

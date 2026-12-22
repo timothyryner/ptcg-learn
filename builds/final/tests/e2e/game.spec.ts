@@ -559,7 +559,7 @@ test('the screen lock is asked for again after a refusal or a loss, and dropped 
   await expect.poll(held).toBe(false);
 });
 
-for (const [name, width, height] of [['iPad mini', 744, 1026], ['iPad 9.7', 768, 928], ['iPad Air', 820, 1106], ['iPad Pro 13', 1032, 1300], ['iPad on its side', 1024, 700]] as const)
+for (const [name, width, height] of [['iPad mini', 744, 1026], ['iPad 9.7', 768, 928], ['iPad Air', 820, 1106], ['iPad Pro 13', 1032, 1300], ['iPad on its side', 1024, 700], ['iPad Air landscape', 1180, 820], ['iPad Pro landscape', 1366, 1024]] as const)
   test(`everything fits and is big enough to touch: ${name}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     const full = table({ active: { name: 'Briarhart', energy: ['Grass', 'Grass', 'Grass', 'Lightning'] }, bench: [{ name: 'Mosshell' }, { name: 'Joltoad' }, { name: 'Fizzfinch' }, { name: 'Cloudlamb' }, { name: 'Dizzymoth' }],
@@ -577,8 +577,17 @@ for (const [name, width, height] of [['iPad mini', 744, 1026], ['iPad 9.7', 768,
       const cards = [...document.querySelectorAll('.half.p0 .hand-card')].map((e) => e.getBoundingClientRect().left);
       if (portrait && cards.some((x, i) => i && x - cards[i - 1] < 42)) out.push('cards in a 12-card hand are packed too tightly');
       document.querySelectorAll<HTMLElement>('.half').forEach((h) => {
+        if (!portrait) {
+          const zones = ['.prizes', '.row-coach', '.active-zone', '.attacks', '.side', '.piles', '.row-bench', '.row-hand'];
+          const boxes = zones.map(sel => h.querySelector(sel)!.getBoundingClientRect());
+          for (const [i, a] of boxes.entries()) for (const [j, b] of boxes.slice(0, i).entries()) {
+            if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1)
+              out.push(`${zones[i]} overlaps ${zones[j]}`);
+          }
+          if (h.clientWidth < innerWidth * .94) out.push('unused space beside landscape mat');
+        }
         const kids = [...h.children].filter((c) => /^row/.test(c.className)).map((c) => c.getBoundingClientRect()).sort((a, b) => a.top - b.top);
-        kids.forEach((k, i) => { if (i && k.top < kids[i - 1].bottom - 1) out.push('rows overlap'); });
+        kids.forEach((k, i) => { if (portrait && i && k.top < kids[i - 1].bottom - 1) out.push('rows overlap'); });
       });
       if (document.documentElement.scrollWidth > innerWidth) out.push('the page scrolls sideways');
       return out;
@@ -624,4 +633,17 @@ test('a family adds its own cards, plays them, and they are still there after a 
   await expect(page.locator('[data-act=ours-0]')).toBeVisible();
   await page.click('[data-act=resume-game]');
   await expect(page.locator(`${me} [data-ability]`)).toContainText('Test Flex');
+});
+
+test('rotate during a turn, attach Energy on the wide mat and return to portrait', async ({page}) => {
+  await open(page, table({ hand: ['Grass Energy', 'Grass Energy'] }, {}));
+  await page.setViewportSize({width: 1024, height: 768});
+  await expect(page.locator('html')).toHaveClass(/wide/);
+  await drag(page, `${me} [data-card="Grass Energy"]`, `${me} .slot-active`);
+  const attached = page.locator(`${me} .slot-active .pips .pip`);
+  await expect(attached).toHaveCount(1);
+  await page.setViewportSize({width: 768, height: 1024});
+  await expect(page.locator('html')).not.toHaveClass(/wide/);
+  await expect(attached).toHaveCount(1);
+  await expect(page.locator(`${me} .hand-card`)).toHaveCount(1);
 });

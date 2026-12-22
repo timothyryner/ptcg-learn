@@ -7,10 +7,13 @@ import { store } from './store';
 import { watchScreen } from './wake';
 import './styles.css';
 
-/** 1rem is 10 units of a 768 x 920 table, scaled to fit whatever screen this is. */
+/** Size the two playmat layouts without remounting a match when the tablet turns. */
 function fit() {
   const w = window.innerWidth, h = window.innerHeight;
-  document.documentElement.style.fontSize = `${Math.min(w / 768, h / 920) * 10}px`;
+  const wide = w > h;
+  const root = document.documentElement;
+  root.classList.toggle('wide', wide);
+  root.style.fontSize = `${wide ? Math.min(w / 112, h / 76) : Math.min(w / 76.8, h / 92)}px`;
   document.documentElement.style.setProperty('--vh', `${h}px`);
 }
 fit();

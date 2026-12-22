@@ -65,8 +65,8 @@ export function InPlay({ slot, active }: { slot: Slot; active: boolean }) {
   const part = left / card.hp;
   return (
     <div class={`mon ${active ? 'mon-active' : ''}`} style={{ '--type': TYPE_COLOR[card.types[0]] }}>
-      <div class="on-table"><CardFace card={card} /></div>
-      <div class="mon-name" data-fly={slot.stack[slot.stack.length - 1].uid}><span>{card.name}</span></div>
+      <div class="on-table" data-fly={slot.stack[slot.stack.length - 1].uid}><CardFace card={card} /></div>
+      <div class="mon-name"><span>{card.name}</span></div>
       <span class="rank">{stageWord(card)}</span>
       {active && <div class="conds">{conditionsOf(slot).map((c) => <span key={c} class={`cond ${c}`}>{CONDITION_WORD[c]}</span>)}</div>}
       <div class="mon-foot">

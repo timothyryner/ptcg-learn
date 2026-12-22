@@ -272,3 +272,92 @@ svg { display: block; width: 100%; height: 100%; }
 .deck-pick select { width:100%; font:inherit; font-weight:700; color:inherit; padding:.8rem; border:none; border-radius:.8rem; background:var(--paper) }
 .deck-pick .art { height:15rem }
 .setup > h2 { font-size:2.5rem }
+
+/* Wide playmat. The middle two tracks straddle the battle line.
+   The far half is already rotated for two people. Only solo needs reversed rows. */
+.wide .board { width:100%; max-width:154rem }
+.wide .half {
+  display:grid; grid-template-columns:12rem 1fr 10.6rem 10.6rem 1fr 12rem;
+  grid-template-rows: minmax(11rem,1fr) 5.2rem minmax(13rem,1.2fr);
+  grid-template-areas:
+    "prizes coach active active attacks piles"
+    "prizes coach active active side piles"
+    "bench bench bench hand hand hand";
+  gap:.8rem; padding: .9rem 1.3rem;
+  background-image:linear-gradient(135deg,#fff5,transparent 58%), radial-gradient(#33283a12 .08rem, transparent .09rem);
+  background-size:auto, 1.4rem 1.4rem;
+}
+.wide .p0 { background-color:#f6c4ae }
+.wide .p1 { background-color:#aedbd5 }
+.wide .half.upsidedown {
+  grid-template-rows:minmax(13rem,1.2fr) minmax(11rem,1fr) 5.2rem;
+  grid-template-areas:
+    "bench bench bench hand hand hand"
+    "prizes coach active active attacks piles"
+    "prizes coach active active side piles";
+}
+.wide .row-active, .wide .lead-box { display:contents }
+.wide .row-active > *, .wide .lead-box > * { position:relative; min-width:0; min-height:0 }
+.wide .prizes { grid-area:prizes; gap:.4rem }
+.wide .prize-grid { grid-template-columns:repeat(2,4.9rem); grid-auto-rows:4.75rem; gap:.45rem }
+.wide .prizes-3 .prize-grid { grid-template-columns:repeat(2,4.9rem); grid-auto-rows:6.8rem }
+.wide .prizes-3 .prize:last-child { grid-column:span 2; width:4.9rem; justify-self:center }
+.wide .back { border:.32rem solid #fff9eb; background:radial-gradient(circle,#615799 0 32%,#c9bff1 33% 35%,transparent 36%), repeating-linear-gradient(45deg,#443876 0 .35rem,#514584 .35rem .7rem); color:#fff4be }
+.wide .piles { grid-area:piles; flex-direction:row; align-items:center; gap:.5rem }
+.wide .pile { flex:1; min-width:0; gap:.6rem; font-size:1.4rem }
+.wide .pile > div { width:5.6rem; height:8rem }
+.wide .pile .back { box-shadow:0 .25rem #514584,0 .45rem white,0 .65rem #514584 }
+.wide .label { font-size:1.32rem }
+.wide .active-zone { grid-area:active; align-self:center; height:17.6rem }
+.wide .mon-active { grid-template-columns:12.3rem 1fr; background:#fffaf1c9 }
+.wide .mon-active .on-table { height:17.2rem }
+.wide .attacks { grid-area:attacks; gap:.5rem; align-self:center; height:auto }
+.wide .attack { min-height:5.1rem; padding:.25rem .9rem }
+.wide .atk-text { font-size:1.28rem }
+.wide .side { grid-area:side; flex-direction:row; align-items:center; justify-content:space-between }
+.wide .retreat { min-width:10rem; min-height:4.9rem }
+.wide .turn-list { display:flex; gap:.55rem; font-size:1.2rem; padding:0 }
+.wide .turn-list .label { display:none }
+.wide .turn-list li { display:grid; justify-items:center; gap:.15rem }
+.wide .row-coach { grid-area:coach; height:auto; align-self:stretch; display:flex; flex-wrap:wrap; align-content:center; gap:.6rem }
+.wide .row-coach .bubble { flex:1 0 100%; min-height:7rem; max-height:11rem; overflow:auto; padding:.8rem 1rem }
+.wide .row-coach .btn { flex:1; padding:0 .7rem; font-size:1.4rem; min-height:5rem }
+.wide .row-coach .playback { width:100% }
+.wide .row-bench, .wide .row-hand, .wide .prizes, .wide .piles {
+  border-radius:1.25rem; background:#33283a0c; box-shadow:inset 0 0 0 .16rem #33283a23;
+}
+.wide .row-bench { grid-area:bench; height:auto; padding:.45rem; gap:.5rem; align-items:center }
+.wide .row-bench .empty, .wide .slot-bench { height:12.4rem }
+.wide .slot-bench .mon { display:flex; align-items:center; justify-content:center; box-shadow:none; background:none; padding:0 }
+.wide .slot-bench .on-table { width:8.9rem; height:12.4rem }
+.wide .slot-bench .face { --u:.75rem }
+.wide .slot-bench .rank, .wide .slot-bench .mon-name { display:none }
+.wide .slot-bench .mon-foot { position:absolute; bottom:0; left:50%; transform:translateX(-50%); width:8.9rem; background:var(--paper); border-radius:0 0 .65rem .65rem; box-shadow:0 .15rem .3rem #33283a45 }
+.wide .slot-bench .hp { display:flex; gap:.25rem; padding:0 .25rem }
+.wide .slot-bench .pips { position:absolute; bottom:100%; left:.2rem; right:.2rem; justify-content:start }
+.wide .row-hand { grid-area:hand; align-self:stretch; height:auto; --w:8.4rem; --gap:min(9rem,calc((100% - var(--w) - 1.6rem) / max(1, var(--n) - 1))) }
+.wide .hand-card { height:11.6rem; bottom:calc(50% - 6.3rem) }
+.wide .hand-card .face { --u:.72rem }
+.wide .hand-kind { top:calc(50% - 6.55rem); font-size:1.05rem }
+.wide .sheet { overflow-y:auto }
+.wide .home { width:112rem; padding:2rem 4rem; display:grid; grid-template-columns:1fr 1fr; align-content:center; gap:1.6rem 4rem }
+.wide .home::before,.wide .home::after { display:none }
+.wide .home h1,.wide .ours,.wide .home .version,.wide .setup > * { grid-column:1/-1 }
+.wide .matchup { grid-column:1; grid-row:2/4 }
+.wide .home .modes,.wide .home .resume { grid-column:2 }
+.wide .home .modes { align-self:center }
+.wide .home > .matchup + .modes { grid-row:2/4 }
+.wide .ours .modes { grid-column:1/-1 }
+.wide .home .switch.walk { grid-column:1 }
+.wide .setup { gap:1rem; width:94rem }
+.wide .setup .deck-pick { grid-template-columns:12rem 1fr; align-items:center }
+.wide .setup .deck-pick .art { grid-row:span 2; height:11rem }
+.wide .attacks .ability { min-height:3.45rem }
+.wide .attacks:has(.ability) .attack { min-height:3.8rem }
+.wide .row-coach .btn { white-space:normal }
+.wide .half > .sheet .detail { grid-template-columns:18rem 1fr 30rem }
+.wide .detail-card { width:17rem; height:23.8rem }
+.wide .detail-card .face { --u:1.38rem }
+.wide .row-bench .empty { width:100%; max-width:9rem; justify-self:center }
+.wide .home { width:100%; padding-inline:max(3rem, calc((100% - 104rem)/2)) }
+.wide .setup { padding-inline:max(3rem, calc((100% - 86rem)/2)) }
