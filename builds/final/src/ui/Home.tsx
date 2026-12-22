@@ -1,3 +1,4 @@
+import { DifficultyPicker } from './Difficulty';
 import { useState } from 'preact/hooks';
 import { deckById, OURS, DECKS, familyDecks, getCard, STARTERS } from '../data';
 import { addPack, removePack } from '../data/family';
@@ -43,6 +44,7 @@ export function Home() {
         <button type="button" class={`btn play ${saved ? '' : 'ready'}`} data-act="play-solo" onClick={go(() => store.startQuick(true, pair))}>1 Player<small>You and the computer</small></button>
         <button type="button" class={`btn play ${saved ? '' : 'ready'}`} data-act="play" onClick={go(() => store.startQuick(false, pair))}>2 Players<small>Share the iPad</small></button>
       </div>
+      <DifficultyPicker />
       <OurCards />
       <label class="switch walk"><input type="checkbox" data-act="guide" checked={o.guide} onChange={() => store.set({ guide: !o.guide })} /><span>Walkthrough<small>New here? It shows your next move and why.</small></span></label>
       <div class="home-go">
@@ -100,6 +102,7 @@ function Setup({ back }: { back: () => void }) {
         <button type="button" aria-pressed={o.solo} data-act="solo" onClick={() => store.set({ solo: true })}>1 Player</button>
         <button type="button" aria-pressed={!o.solo} onClick={() => store.set({ solo: false })}>2 Players</button>
       </div>
+      {o.solo && <DifficultyPicker />}
       <div class="seats">{([0, 1] as PlayerId[]).map((p) => {
         const bot = o.solo && p === 1;
         return (

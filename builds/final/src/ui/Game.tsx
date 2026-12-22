@@ -1,3 +1,4 @@
+import { DifficultyPicker } from './Difficulty';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { turnSteps } from '../learn/guide';
 import { actorOf } from '../rules/engine';
@@ -65,6 +66,7 @@ function Menu() {
           <button type="button" class="btn" onClick={() => setSure(false)}>No, keep playing</button>
         </> : <>
           <button type="button" class="btn ready" data-act="resume" onClick={close}>Keep playing</button>
+          {store.solo && <DifficultyPicker />}
           <button type="button" class="btn" data-act="restart" onClick={() => setSure(true)}>Start over</button>
           <button type="button" class="btn" onClick={() => { store.howTo = true; close(); }}>How to play</button>
           <button type="button" class="btn" data-act="home" onClick={() => store.goHome()}>Save and quit</button>

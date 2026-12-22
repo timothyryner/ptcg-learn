@@ -1,5 +1,5 @@
 // Holds the match and plays back what happened. The engine decides; this only shows it at a human pace.
-import { smartBot } from '../ai/bot';
+import { computerMove } from '../ai/bot';
 import { deckById, expandDeck } from '../data';
 import { quickMatch } from '../learn/quick';
 import { hint } from '../learn/coach';
@@ -346,8 +346,11 @@ class Store {
     if (!s || this.busy) return;
     if (!this.plan) {
       if (!this.solo || s.phase === 'over' || actorOf(s) !== 1) return;
-      const action = smartBot(s, { rng: 1 });
-      this.tape.push({ before: s, action, text: narrate(s, action) });
+      const action = computerMove(s, this.settings.difficulty);
+      const text = action.type === 'endTurn' && this.settings.difficulty !== 'hard'
+        ? 'I’ll stop here. You can end a turn without attacking, too.'
+        : narrate(s, action);
+      this.tape.push({ before: s, action, text });
       this.sayPlan();
       this.changed();
     }

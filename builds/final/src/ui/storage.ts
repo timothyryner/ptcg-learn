@@ -1,3 +1,4 @@
+import type { Difficulty } from '../ai/bot';
 import { STARTERS } from '../data';
 import { loadPack } from '../data/family';
 import { checkInvariants } from '../rules/invariants';
@@ -9,6 +10,7 @@ export interface Settings {
   /** Extra help: bigger words, slower tips, every tip every time. */
   helper: [boolean, boolean];
   prizes: 3 | 6;
+  difficulty: Difficulty;
   solo: boolean;
   sound: boolean;
   /** Walkthrough: names the next move and why, and asks before a move a beginner may regret. */
@@ -19,7 +21,7 @@ export interface Settings {
   voiceName: string;
 }
 export const DEFAULTS: Settings = {
-  names: ['Player 1', 'Player 2'], decks: STARTERS, helper: [true, true], prizes: 3, solo: false, sound: true, guide: true, voice: true, voiceName: '',
+  difficulty: 'easy', names: ['Player 1', 'Player 2'], decks: STARTERS, helper: [true, true], prizes: 3, solo: false, sound: true, guide: true, voice: true, voiceName: '',
 };
 export interface Saved { match: GameState; solo: boolean; quick?: boolean }
 // Family cards have to be in the game before a saved match that uses them is checked.

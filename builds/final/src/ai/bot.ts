@@ -116,3 +116,27 @@ function wantedEvolution(s: GameState): string | null {
   }
   return null;
 }
+
+export type Difficulty = 'easy' | 'normal' | 'hard';
+
+/** Limits only the computer's choices. Cards, coin flips and the coach stay the same. */
+export function computerMove(s: GameState, level: Difficulty): Action {
+  if (level === 'hard') return smartBot(s, { rng: 1 });
+  const moves = rateMoves(s);
+  // Only narrow optional plays. Keep setup, knockouts, searches and prizes intact.
+  if (moves.some(m => m.action.type === 'endTurn')) {
+    const round = Math.ceil(s.turn / 2);
+    for (const move of moves) {
+      const a = move.action;
+      if (a.type === 'ability' || (a.type === 'trainer' && (level === 'easy' || round % 2 === 1)))
+        move.score = -1;
+      if (level === 'normal' && a.type === 'attach' && s.used.energy) move.score = -1;
+      if (level === 'normal' && a.type === 'attack' && round % 3 === 0) move.score = -1;
+      if (level === 'easy') {
+        if (a.type === 'attach' && round % 2 === 0) move.score = -1;
+        if (a.type === 'attack') move.score = round % 2 === 0 ? -1 : 100 - a.index;
+      }
+    }
+  }
+  return moves.reduce((best, m) => m.score > best.score ? m : best).action;
+}

@@ -647,3 +647,18 @@ test('rotate during a turn, attach Energy on the wide mat and return to portrait
   await expect(attached).toHaveCount(1);
   await expect(page.locator(`${me} .hand-card`)).toHaveCount(1);
 });
+
+test('computer level starts on Easy and survives a change during a family game', async ({page}) => {
+  await page.goto(FILE+'?speed=0&seed=5');
+  await expect(page.locator('[data-level=easy]')).toHaveAttribute('aria-pressed','true');
+  await page.click('[data-level=normal]');
+  await page.setInputFiles('.add-cards input', { name: 'our-cards.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(TEST_PACK)) });
+  await page.click('[data-act=ours-1]');
+  await page.click('[data-act=menu]');
+  await expect(page.locator('[data-level=normal]')).toHaveAttribute('aria-pressed','true');
+  await page.click('[data-level=hard]');
+  await page.reload();
+  await expect(page.locator('[data-level=hard]')).toHaveAttribute('aria-pressed','true');
+  await page.click('[data-act=resume-game]');
+  await expect(page.locator('.slot-active .printed img')).toHaveCount(2);
+});

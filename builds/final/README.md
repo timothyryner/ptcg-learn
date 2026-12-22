@@ -20,6 +20,16 @@ Over plain Wi-Fi the computer must be on when the page is opened; after that the
 Then: tap **1 Player** to play the computer, or **2 Players** and put the iPad flat between you. Both teams are already out, so the first move is to draw a card.
 For names, other decks or a 6-Prize game, tap **Deal by hand**.
 
+## Pick a computer opponent
+
+Choose **Easy**, **Normal** or **Hard** on the home screen or in the solo Menu. The choice stays on this device and works with family decks. An announced move still plays as shown. The next decision uses the new level.
+
+- **Easy** starts here. The computer skips Trainers and activated abilities, rests from attaching and attacking every other turn, and favors the first printed attack.
+- **Normal** uses Trainers on alternate turns, attaches at most one Energy each turn and rests from attacking every third turn.
+- **Hard** is the original computer. It considers the full set of legal moves every turn.
+
+The walkthrough gives the same advice at every level. Two-player games are unchanged.
+
 ## Turn the iPad during play
 
 Portrait stacks the Active, Bench, coach and hand in rows. Landscape places the Active in the middle with Prizes on the left and the deck and discard pile on the right. The Bench and hand sit next to each other along your edge. Rotate at any point to switch layouts without leaving the match. In two-player games the far side faces the other player. In solo games both sides face you.
