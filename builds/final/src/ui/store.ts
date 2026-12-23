@@ -1,3 +1,4 @@
+import { strike, stopStrike } from './strike';
 // Holds the match and plays back what happened. The engine decides; this only shows it at a human pace.
 import { computerMove } from '../ai/bot';
 import { deckById, expandDeck } from '../data';
@@ -6,7 +7,7 @@ import { hint } from '../learn/coach';
 import { cautionFor, glowOf, narrate, nextMove, type Caution } from '../learn/guide';
 import { speaker } from '../learn/speech';
 import { bestTips } from '../learn/tips';
-import { actorOf, apply, check, createGame, newSeed, other } from '../rules/engine';
+import { actorOf, apply, check, createGame, newSeed, other, topOf } from '../rules/engine';
 import type { Action, CardInstance, GameEvent, GameState, PlayerId } from '../rules/types';
 import { bumpSlot, carry, dropOutSlot, floatText, lungeSlot, stopCarrying } from './fx';
 import { play, setSound } from './sound';
@@ -142,6 +143,7 @@ class Store {
     this.order = [[], []];
     clearTimeout(this.botTimer);
     stopCarrying();
+    stopStrike();
     keepAwake(state.phase !== 'over');
     this.seen.clear();
     this.changed();
@@ -152,6 +154,7 @@ class Store {
     Object.assign(this, { screen: 'home', match: null, view: null, menu: false, busy: false, coin: null, banner: null, ask: null, moves: null, tape: [], at: 0 });
     clearTimeout(this.botTimer);
     stopCarrying();
+    stopStrike();
     this.tipTimers.forEach((t) => clearTimeout(t));
     keepAwake(false);
     speaker.stop();
@@ -270,10 +273,25 @@ class Store {
       else if (e.type === 'played') await carry(e.uid, e.to === 'active' ? `${half} .active-zone` : `${half} .row-bench .empty`, 1300 * pace * SPEED, false);
       else if (e.type === 'trainer') await carry(e.uid, '[data-pile="discard-1"]', 2600 * pace * SPEED, true);
     }
-    for (const e of events) {
+    // Resolve the confusion flip on screen before showing a successful strike.
+    const presentation = [...events];
+    const i = presentation.findIndex(e => e.type === 'attack' && before.players[e.player].active?.rotated === 'confused');
+    if (i >= 0 && presentation[i+1]?.type === 'coin') {
+      [presentation[i], presentation[i+1]] = [presentation[i+1], presentation[i]];
+    }
+    for (const e of presentation) {
       if (!live()) return;
       if (e.type === 'goesFirst') { this.banner = `${before.players[e.player].name} goes first!`; play('coin'); this.changed(); await this.wait(1300); this.banner = null; }
-      else if (e.type === 'attack') { play('attack'); lungeSlot(e.uid, slow ? SPEED * 2 : SPEED); await this.wait(slow ? 520 : 260); }
+      else if (e.type === 'attack') {
+        const slot = before.players[e.player].active;
+        if (!slot || has('attackFailed')) continue;
+        const card = topOf(slot);
+        const attack = card.attacks.find(a => a.name === e.name);
+        const gift = !attack?.damage && attack?.script?.some(f => f.kind === 'draw');
+        const delay = strike(e.uid, e.target, e.name, card.types[0], attack?.damage ?? 0, !!gift, SPEED);
+        if (!gift) lungeSlot(e.uid, SPEED);
+        await this.wait(delay);
+      }
       else if (e.type === 'coin') {
         this.coin = { heads: e.heads, why: e.why, id: this.nextId++ };
         play('coin');
@@ -377,6 +395,7 @@ class Store {
     this.run++;
     clearTimeout(this.botTimer);
     stopCarrying();
+    stopStrike();
   }
   /** One message further, never more. While a move is still playing out, this jumps to its end. */
   forward() {

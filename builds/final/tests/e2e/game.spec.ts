@@ -662,3 +662,12 @@ test('computer level starts on Easy and survives a change during a family game',
   await page.click('[data-act=resume-game]');
   await expect(page.locator('.slot-active .printed img')).toHaveCount(2);
 });
+
+test('a charged attack reaches the other card, then clears its effects', async ({ page }) => {
+  await open(page, table({active:{name:'Mosshell', energy:['Grass']}}, {active:{name:'Kettlecrab'}}), '?speed=1');
+  await page.click(`${me} [data-attack="0"]`);
+  const fx = page.locator('#fx canvas[data-strike=spore]');
+  await expect(fx).toBeVisible();
+  await expect(fx).toHaveCount(0);
+  await expect(page.locator(`${foe} .deck.glow`)).toBeVisible();
+});
