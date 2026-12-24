@@ -1,0 +1,68 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+  width: 100%;
+}
+
+.touch-target {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+section[data-player] {
+  overflow-x: hidden;
+}
+
+.card-lift {
+  transform: translateY(-8px) scale(1.04);
+  z-index: 40;
+}
+
+.tip-fade {
+  animation: tipfade 3.2s ease forwards;
+}
+
+.pacing-slow .tip-fade {
+  animation-duration: 6s;
+}
+
+@keyframes tipfade {
+  0% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  12% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  78% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.prize-pop {
+  animation: prizepop 0.45s ease;
+}
+
+@keyframes prizepop {
+  0% {
+    transform: scale(0.7);
+    opacity: 0.2;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
