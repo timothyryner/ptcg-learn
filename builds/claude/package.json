@@ -1,0 +1,29 @@
+{
+  "name": "ptcg-learn-claude",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "tsc --noEmit && vite build",
+    "host": "node scripts/host.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "npm run typecheck && vitest run && vite build && playwright test --trace off",
+    "test:rules": "vitest run",
+    "test:ui": "vite build && playwright test --trace off",
+    "simulate": "tsx scripts/simulate.ts",
+    "balance": "tsx scripts/balance.ts"
+  },
+  "dependencies": {
+    "preact": "^11.3.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@preact/preset-vite": "^2.10.6",
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4",
+    "vitest": "^4.1.12"
+  }
+}
